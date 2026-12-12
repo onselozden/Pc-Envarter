@@ -31,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PcActivity extends BaseActivity {
-    private static final int KOD_KAMERA = 11, KOD_GALERI = 12, SIL = 7001;
+    private static final int KOD_KAMERA = 11, KOD_GALERI = 12, KOD_TARA = 13, SIL = 7001;
     private static final int MOD_TUMU = 0, MOD_IP = 1;
 
     private Veri.Firma firma;
@@ -208,13 +208,14 @@ public class PcActivity extends BaseActivity {
     private void kaynakSec(int m) {
         mod = m;
         dialog().setTitle(m == MOD_IP ? "IP / MAC oku" : "Ekrandan oku")
-                .setItems(new String[]{"📷  Fotoğraf çek", "🖼  Galeriden seç"}, (d, i) -> {
+                .setItems(new String[]{"📹  Canlı tara (önerilen)", "📷  Fotoğraf çek", "🖼  Galeriden seç"}, (d, i) -> {
                     if (i == 0) {
-                        Intent k = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                        k.putExtra(MediaStore.EXTRA_OUTPUT, fotoUri());
-                        k.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        try { startActivityForResult(k, KOD_KAMERA); }
-                        catch (ActivityNotFoundException e) { Toast.makeText(this, "Kamera uygulaması bulunamadı", Toast.LENGTH_LONG).show(); }
+                        startActivityForResult(new Intent(this, TaraActivity.class)
+                                .putExtra("mod", m == MOD_IP ? TaraActivity.MOD_AG : TaraActivity.MOD_TUMU), KOD_TARA);
+                    } else if (i == 1) {
+                        if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 21);
+                        else fotoCek();
                     } else {
                         Intent g = new Intent(Intent.ACTION_GET_CONTENT);
                         g.setType("image/*");
@@ -224,10 +225,45 @@ public class PcActivity extends BaseActivity {
                 }).show();
     }
 
+    private void fotoCek() {
+        Intent k = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        k.putExtra(MediaStore.EXTRA_OUTPUT, fotoUri());
+        k.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(k, KOD_KAMERA); }
+        catch (Exception e) { Toast.makeText(this, "Kamera açılamadı", Toast.LENGTH_LONG).show(); }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int kod, String[] izin, int[] sonuc) {
+        super.onRequestPermissionsResult(kod, izin, sonuc);
+        if (kod == 21) {
+            if (sonuc.length > 0 && sonuc[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) fotoCek();
+            else Toast.makeText(this, "Kamera izni gerekli", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void doldur(Intent d, String anahtar, EditText e, String ad, List<String> dolan) {
+        String v = d.getStringExtra(anahtar);
+        if (v == null || v.isEmpty()) return;
+        e.setText(v);
+        dolan.add(ad);
+    }
+
     @Override
     protected void onActivityResult(int kod, int sonuc, Intent data) {
         super.onActivityResult(kod, sonuc, data);
         if (sonuc != RESULT_OK) return;
+        if (kod == KOD_TARA && data != null) {
+            List<String> dolan = new ArrayList<>();
+            doldur(data, "ad", edAd, "PC adı", dolan);
+            doldur(data, "cpu", edCpu, "İşlemci", dolan);
+            doldur(data, "ram", edRam, "RAM", dolan);
+            doldur(data, "disk", edDisk, "Disk", dolan);
+            doldur(data, "ip", edIp, "IP", dolan);
+            doldur(data, "mac", edMac, "MAC", dolan);
+            Toast.makeText(this, "Dolduruldu: " + String.join(", ", dolan), Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (kod == KOD_KAMERA) oku(fotoUri());
         else if (kod == KOD_GALERI && data != null && data.getData() != null) oku(data.getData());
     }
@@ -266,13 +302,13 @@ public class PcActivity extends BaseActivity {
         if (!s.ipler.isEmpty() && t(edIp).isEmpty()) { edIp.setText(s.ipler.get(0)); dolan.add("IP"); }
         String mc = !s.ipMac.isEmpty() ? s.ipMac.get(0) : (s.macler.size() == 1 ? s.macler.get(0) : null);
         if (mc != null && t(edMac).isEmpty()) { edMac.setText(mc); dolan.add("MAC"); }
-        Toast.makeText(this, dolan.isEmpty() ? "Bilgi bulunamadı. Ekranı düz ve net çekin."
-                : "Dolduruldu: " + String.join(", ", dolan), Toast.LENGTH_LONG).show();
+        if (dolan.isEmpty()) hamGoster("Bilgi bulunamadı", s.ham);
+        else Toast.makeText(this, "Dolduruldu: " + String.join(", ", dolan), Toast.LENGTH_LONG).show();
     }
 
     private void agUygula(OcrOkuyucu.Sonuc s, boolean mesaj) {
         if (s.ipler.isEmpty() && s.macler.isEmpty()) {
-            Toast.makeText(this, "IP / MAC bulunamadı. Ekranı daha yakından çekin.", Toast.LENGTH_LONG).show();
+            hamGoster("IP / MAC bulunamadı", s.ham);
             return;
         }
         if (s.ipler.size() > 1) {
@@ -295,6 +331,12 @@ public class PcActivity extends BaseActivity {
         if (s.macler.size() == 1) { edMac.setText(s.macler.get(0)); Toast.makeText(this, "MAC: " + s.macler.get(0), Toast.LENGTH_SHORT).show(); return; }
         String[] a = s.macler.toArray(new String[0]);
         dialog().setTitle("Hangi MAC?").setItems(a, (d, i) -> edMac.setText(a[i])).show();
+    }
+
+    private void hamGoster(String baslik, String ham) {
+        dialog().setTitle(baslik)
+                .setMessage("Okunan yazı:\n\n" + (ham == null || ham.isEmpty() ? "(hiç yazı okunamadı)" : ham))
+                .setPositiveButton("Tamam", null).show();
     }
 
     @Override

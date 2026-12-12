@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 /** Windows "Hakkında / Sistem" ekranı ve ipconfig fotoğrafından bilgi çıkarır. */
 public final class OcrOkuyucu {
     public static final class Sonuc {
-        public String pcAdi, islemci, ram, disk;
+        public String pcAdi, islemci, ram, disk, ham = "";
         public final List<String> ipler = new ArrayList<>();
         public final List<String> macler = new ArrayList<>();
         /** IP ile aynı bağdaştırıcıya ait MAC (yoksa null), ipler ile aynı sırada. */
@@ -48,6 +48,8 @@ public final class OcrOkuyucu {
             "(?<![0-9])(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})(?![0-9])");
     private static final Pattern MAC = Pattern.compile(
             "(?<![0-9A-F-])([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})(?![0-9A-F-])");
+    private static final Pattern CPU_ICERIK = Pattern.compile(
+            "(?i)(intel|amd|apple\\s*m\\d|ryzen|celeron|pentium|xeon|athlon|core\\s*(\\(tm\\))?\\s*(i|ultra)\\s?\\d)");
     private static final Pattern BOYUT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(GB|MB|TB)", Pattern.CASE_INSENSITIVE);
 
     private OcrOkuyucu() {}
@@ -62,9 +64,25 @@ public final class OcrOkuyucu {
         s.sort((a, b) -> a.r.top != b.r.top ? Integer.compare(a.r.top, b.r.top) : Integer.compare(a.r.left, b.r.left));
 
         Sonuc o = new Sonuc();
+        StringBuilder hb = new StringBuilder();
+        for (Satir l : s) hb.append(l.yazi).append('\n');
+        o.ham = hb.toString().trim();
         o.pcAdi = adDuzelt(deger(s, AD));
         o.islemci = cpuDuzelt(deger(s, CPU));
         o.ram = boyutDuzelt(deger(s, RAM));
+        // Etiket okunamadıysa içerikten bul
+        if (o.islemci == null || !CPU_ICERIK.matcher(o.islemci).find())
+            for (Satir l : s)
+                if (CPU_ICERIK.matcher(l.yazi).find() && !l.norm.contains("taban") && !l.norm.contains("based")) {
+                    String c = cpuDuzelt(temizBas(l.yazi.replaceFirst("(?i)^.{0,12}?(?=(intel|amd|apple))", "")));
+                    if (c != null) { o.islemci = c; break; }
+                }
+        if (o.ram == null)
+            for (Satir l : s)
+                if ((l.norm.contains("kullan") || l.norm.contains("usable")) && BOYUT.matcher(l.yazi).find()) {
+                    o.ram = boyutDuzelt(l.yazi);
+                    break;
+                }
         String d = deger(s, DISK);
         if (d != null) {
             d = d.trim();
