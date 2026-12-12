@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 /** Windows "Hakkında / Sistem" ekranı ve ipconfig fotoğrafından bilgi çıkarır. */
 public final class OcrOkuyucu {
     public static final class Sonuc {
-        public String pcAdi, islemci, ram, disk, ham = "";
+        public String pcAdi, islemci, ram, disk, windows, ham = "";
         public final List<String> ipler = new ArrayList<>();
         public final List<String> macler = new ArrayList<>();
         /** IP ile aynı bağdaştırıcıya ait MAC (yoksa null), ipler ile aynı sırada. */
@@ -50,6 +50,12 @@ public final class OcrOkuyucu {
             "(?<![0-9A-F-])([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})(?![0-9A-F-])");
     private static final Pattern CPU_ICERIK = Pattern.compile(
             "(?i)(intel|amd|apple\\s*m\\d|ryzen|celeron|pentium|xeon|athlon|core\\s*(\\(tm\\))?\\s*(i|ultra)\\s?\\d)");
+    private static final Pattern WIN = Pattern.compile(
+            "(?i)windows\\s*(1[01]|8\\.1|7|server\\s*20\\d\\d)\\b\\s*([\\p{L} ]{0,40})");
+    private static final Pattern WIN_SURUM = Pattern.compile("(?i)(?<![0-9A-Z])(\\d{2}H[12])(?![0-9A-Z])");
+    private static final String[] WIN_KELIME = {"home", "pro", "enterprise", "education", "ev", "eğitim", "egitim",
+            "kurumsal", "workstations", "for", "iot", "ltsc", "ltsb", "single", "language", "tek", "dil", "n", "s",
+            "standard", "datacenter", "essentials", "core", "insider", "preview", "mode", "modu"};
     private static final Pattern BOYUT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(GB|MB|TB)", Pattern.CASE_INSENSITIVE);
 
     private OcrOkuyucu() {}
@@ -70,6 +76,7 @@ public final class OcrOkuyucu {
         o.pcAdi = adDuzelt(deger(s, AD));
         o.islemci = cpuDuzelt(deger(s, CPU));
         o.ram = boyutDuzelt(deger(s, RAM));
+        o.windows = windowsBul(s);
         // Etiket okunamadıysa içerikten bul
         if (o.islemci == null || !CPU_ICERIK.matcher(o.islemci).find())
             for (Satir l : s)
@@ -260,6 +267,42 @@ public final class OcrOkuyucu {
             l.add(x);
         }
         return l;
+    }
+
+    static String windowsBul(List<Satir> s) {
+        String ad = null;
+        for (Satir l : s) {
+            Matcher m = WIN.matcher(l.yazi);
+            if (!m.find()) continue;
+            StringBuilder b = new StringBuilder("Windows ").append(m.group(1).replaceAll("\\s+", " "));
+            int kelime = 0;
+            for (String w : m.group(2).trim().split("\\s+")) {
+                if (w.isEmpty() || kelime >= 4) break;
+                boolean tanidik = false;
+                for (String k : WIN_KELIME) if (k.equalsIgnoreCase(w)) { tanidik = true; break; }
+                if (!tanidik) break;
+                b.append(' ').append(w);
+                kelime++;
+            }
+            if (kelime > 0 || ad == null) ad = b.toString();
+            if (kelime > 0) break;
+        }
+        if (ad == null) return null;
+        for (Satir l : s) {
+            if (!(l.norm.contains("surum") || l.norm.contains("version") || l.norm.contains("versiyon"))) {
+                Satir y = null;
+                for (Satir e : s) if (e != l && Math.abs(e.r.centerY() - l.r.centerY()) < e.h() * 0.85 && e.r.left < l.r.left
+                        && (e.norm.contains("surum") || e.norm.contains("version"))) { y = e; break; }
+                if (y == null) continue;
+            }
+            Matcher m = WIN_SURUM.matcher(l.yazi);
+            if (m.find()) return ad + " " + m.group(1).toUpperCase(Locale.US);
+        }
+        for (Satir l : s) { // etiket okunamadıysa: 22H2 / 24H2 gibi yazan herhangi bir satır
+            Matcher m = WIN_SURUM.matcher(l.yazi);
+            if (m.find()) return ad + " " + m.group(1).toUpperCase(Locale.US);
+        }
+        return ad;
     }
 
     private static String adDuzelt(String v) {

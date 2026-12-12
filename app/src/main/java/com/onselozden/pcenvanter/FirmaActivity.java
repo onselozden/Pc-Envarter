@@ -76,7 +76,7 @@ public class FirmaActivity extends BaseActivity {
         String q = kucuk(ara.getText().toString().trim());
         List<Veri.Pc> l = new ArrayList<>();
         for (Veri.Pc p : Veri.sirali(firma)) {
-            if (!q.isEmpty() && !kucuk(Ui.birlestir(" ", p.ad, p.kullanici, p.ip, p.mac, p.bolum, p.islemci, p.notlar)).contains(q)) continue;
+            if (!q.isEmpty() && !kucuk(Ui.birlestir(" ", p.ad, p.kullanici, p.ip, p.mac, p.bolum, p.islemci, p.windows, p.notlar)).contains(q)) continue;
             l.add(p);
         }
         sayac.setText(q.isEmpty() ? "Toplam " + firma.pcler.size() + " bilgisayar" : l.size() + " sonuç");
@@ -99,7 +99,7 @@ public class FirmaActivity extends BaseActivity {
             k.addView(Ui.metin(this, p.ad.isEmpty() ? "(adsız)" : p.ad, 16, Ui.yazi(this), true));
             String s2 = Ui.birlestir("  ·  ", p.kullanici, p.ip, p.mac);
             if (!s2.isEmpty()) k.addView(Ui.metin(this, s2, 14, Ui.yazi(this), false), Ui.tam(this, 2));
-            String s3 = Ui.birlestir("  ·  ", p.islemci, p.ram, p.disk);
+            String s3 = Ui.birlestir("  ·  ", p.islemci, p.ram, p.disk, p.windows);
             if (!s3.isEmpty()) k.addView(Ui.metin(this, s3, 12, Ui.soluk(this), false), Ui.tam(this, 2));
             k.setOnClickListener(v -> startActivity(new Intent(this, PcActivity.class)
                     .putExtra("firma", firma.id).putExtra("pc", p.id)));

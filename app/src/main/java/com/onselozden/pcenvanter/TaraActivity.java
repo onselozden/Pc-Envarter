@@ -45,7 +45,7 @@ import java.util.concurrent.Executors;
 public class TaraActivity extends ComponentActivity {
     public static final int MOD_TUMU = 0, MOD_AG = 1;
     private static final String[][] ALANLAR = {
-            {"ad", "PC adı"}, {"cpu", "İşlemci"}, {"ram", "RAM"}, {"disk", "Disk"}, {"ip", "IP"}, {"mac", "MAC"}};
+            {"ad", "PC adı"}, {"cpu", "İşlemci"}, {"ram", "RAM"}, {"disk", "Disk"}, {"win", "Windows"}, {"ip", "IP"}, {"mac", "MAC"}};
 
     private final Map<String, Map<String, Integer>> oylar = new HashMap<>();
     private PreviewView onizleme;
@@ -193,6 +193,7 @@ public class TaraActivity extends ComponentActivity {
             oy("cpu", s.islemci);
             oy("ram", s.ram);
             oy("disk", s.disk);
+            oy("win", s.windows);
         }
         if (!s.ipler.isEmpty()) {
             oy("ip", s.ipler.get(0));

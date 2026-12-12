@@ -36,7 +36,7 @@ public class PcActivity extends BaseActivity {
 
     private Veri.Firma firma;
     private Veri.Pc pc;
-    private EditText edAd, edIp, edMac, edKul, edCpu, edRam, edDisk, edNot;
+    private EditText edAd, edIp, edMac, edKul, edCpu, edRam, edDisk, edWin, edNot;
     private AutoCompleteTextView edBolum;
     private int mod = MOD_TUMU;
     private TextRecognizer okuyucu;
@@ -112,6 +112,8 @@ public class PcActivity extends BaseActivity {
         alan(ic, "RAM", edRam);
         edDisk = Ui.giris(this, "Örn. 512 GB SSD", 6007);
         alan(ic, "Disk (HDD / SSD)", edDisk);
+        edWin = Ui.giris(this, "Örn. Windows 11 Pro 24H2", 6010);
+        alan(ic, "Windows", edWin);
         edNot = Ui.giris(this, "İsteğe bağlı", 6008);
         edNot.setSingleLine(false);
         edNot.setMinLines(2);
@@ -127,7 +129,7 @@ public class PcActivity extends BaseActivity {
                 if (!kaydet()) return;
                 Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
                 pc = null;
-                for (EditText e : new EditText[]{edAd, edIp, edMac, edKul, edCpu, edRam, edDisk, edNot}) e.setText("");
+                for (EditText e : new EditText[]{edAd, edIp, edMac, edKul, edCpu, edRam, edDisk, edWin, edNot}) e.setText("");
                 edAd.requestFocus();
             });
             ic.addView(yeni, Ui.tam(this, 10));
@@ -136,7 +138,7 @@ public class PcActivity extends BaseActivity {
         if (pc != null && b == null) {
             edAd.setText(pc.ad); edIp.setText(pc.ip); edMac.setText(pc.mac); edKul.setText(pc.kullanici);
             edBolum.setText(pc.bolum); edCpu.setText(pc.islemci); edRam.setText(pc.ram);
-            edDisk.setText(pc.disk); edNot.setText(pc.notlar);
+            edDisk.setText(pc.disk); edWin.setText(pc.windows); edNot.setText(pc.notlar);
         }
     }
 
@@ -190,7 +192,7 @@ public class PcActivity extends BaseActivity {
             pc = p;
         }
         p.ad = t(edAd); p.ip = t(edIp); p.mac = t(edMac); p.kullanici = t(edKul); p.bolum = t(edBolum);
-        p.islemci = t(edCpu); p.ram = t(edRam); p.disk = t(edDisk); p.notlar = t(edNot);
+        p.islemci = t(edCpu); p.ram = t(edRam); p.disk = t(edDisk); p.windows = t(edWin); p.notlar = t(edNot);
         v.bolumEkle(p.bolum);
         v.kaydet();
         edBolum.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(v.bolumler)));
@@ -259,6 +261,7 @@ public class PcActivity extends BaseActivity {
             doldur(data, "cpu", edCpu, "İşlemci", dolan);
             doldur(data, "ram", edRam, "RAM", dolan);
             doldur(data, "disk", edDisk, "Disk", dolan);
+            doldur(data, "win", edWin, "Windows", dolan);
             doldur(data, "ip", edIp, "IP", dolan);
             doldur(data, "mac", edMac, "MAC", dolan);
             Toast.makeText(this, "Dolduruldu: " + String.join(", ", dolan), Toast.LENGTH_SHORT).show();
@@ -299,6 +302,7 @@ public class PcActivity extends BaseActivity {
         if (s.islemci != null) { edCpu.setText(s.islemci); dolan.add("İşlemci"); }
         if (s.ram != null) { edRam.setText(s.ram); dolan.add("RAM"); }
         if (s.disk != null) { edDisk.setText(s.disk); dolan.add("Disk"); }
+        if (s.windows != null) { edWin.setText(s.windows); dolan.add("Windows"); }
         if (!s.ipler.isEmpty() && t(edIp).isEmpty()) { edIp.setText(s.ipler.get(0)); dolan.add("IP"); }
         String mc = !s.ipMac.isEmpty() ? s.ipMac.get(0) : (s.macler.size() == 1 ? s.macler.get(0) : null);
         if (mc != null && t(edMac).isEmpty()) { edMac.setText(mc); dolan.add("MAC"); }

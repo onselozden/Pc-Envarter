@@ -18,7 +18,7 @@ import java.util.UUID;
 
 public final class Veri {
     public static final class Pc {
-        public String id, ad = "", ip = "", mac = "", kullanici = "", bolum = "", islemci = "", ram = "", disk = "", notlar = "";
+        public String id, ad = "", ip = "", mac = "", kullanici = "", bolum = "", islemci = "", ram = "", disk = "", windows = "", notlar = "";
     }
 
     public static final class Firma {
@@ -79,6 +79,7 @@ public final class Veri {
                         p.islemci = pj.optString("islemci");
                         p.ram = pj.optString("ram");
                         p.disk = pj.optString("disk");
+                        p.windows = pj.optString("windows");
                         p.notlar = pj.optString("not");
                         f.pcler.add(p);
                     }
@@ -105,7 +106,7 @@ public final class Veri {
                     pj.put("id", p.id); pj.put("ad", p.ad); pj.put("ip", p.ip); pj.put("mac", p.mac);
                     pj.put("kullanici", p.kullanici); pj.put("bolum", p.bolum);
                     pj.put("islemci", p.islemci); pj.put("ram", p.ram);
-                    pj.put("disk", p.disk); pj.put("not", p.notlar);
+                    pj.put("disk", p.disk); pj.put("windows", p.windows); pj.put("not", p.notlar);
                     pa.put(pj);
                 }
                 fj.put("pcler", pa);
