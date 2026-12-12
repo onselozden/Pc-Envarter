@@ -59,9 +59,7 @@ public class PcActivity extends BaseActivity {
         ok.addView(Ui.metin(this, "Otomatik doldur", 16, Ui.yazi(this), true));
         ok.addView(Ui.metin(this, "Bilgisayarda Win + Pause tuşuna basın (Ayarlar › Sistem › Hakkında) ve ekranı çekin. "
                 + "PC adı, işlemci, RAM ve Windows sürümü kendiliğinden dolar.", 13, Ui.soluk(this), false), Ui.tam(this, 6));
-        Button oku = Ui.buton(this, "📷  Ekrandan Oku", true);
-        oku.setOnClickListener(x -> kaynakSec(MOD_TUMU));
-        ok.addView(oku, Ui.tam(this, 12));
+        ok.addView(okumaSatiri("📹  Ekrandan Oku", MOD_TUMU), Ui.tam(this, 12));
         ic.addView(ok, Ui.tam(this, 4));
 
         edAd = Ui.giris(this, "Örn. DESKTOP-AB12CD", 6001);
@@ -74,16 +72,12 @@ public class PcActivity extends BaseActivity {
         ipSatir.setOrientation(LinearLayout.HORIZONTAL);
         ipSatir.setGravity(Gravity.CENTER_VERTICAL);
         ipSatir.addView(edIp, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Button ipOku = Ui.buton(this, "📷 Ağ Oku", false);
-        ipOku.setOnClickListener(x -> kaynakSec(MOD_IP));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.leftMargin = Ui.dp(this, 8);
-        ipSatir.addView(ipOku, lp);
         alan(ic, "IP Adresi", ipSatir);
 
         edMac = Ui.giris(this, "Örn. 00-1A-2B-3C-4D-5E", 6009);
         edMac.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         alan(ic, "MAC Adresi", edMac);
+        ic.addView(okumaSatiri("📹  Ağ Oku (IP + MAC)", MOD_IP), Ui.tam(this, 12));
         ic.addView(Ui.metin(this, "“Ağ Oku” ile IP ve MAC birlikte dolar. Çekilecek ekranlar:\n"
                 + "• Win 11: Ayarlar › Ağ ve İnternet › Ethernet / Wi-Fi › özellikler\n"
                 + "• Win 10: Ayarlar › Ağ ve İnternet › Durum › Özellikler\n"
@@ -240,14 +234,35 @@ public class PcActivity extends BaseActivity {
         return FileProvider.getUriForFile(this, getPackageName() + ".dosya", new File(dir, "cekim.jpg"));
     }
 
+    /** Büyük buton: canlı tarama; yanındaki küçük buton: fotoğraf / galeri. */
+    private LinearLayout okumaSatiri(String yazi, int m) {
+        LinearLayout satir = new LinearLayout(this);
+        satir.setOrientation(LinearLayout.HORIZONTAL);
+        satir.setGravity(Gravity.CENTER_VERTICAL);
+        Button ana = Ui.buton(this, yazi, true);
+        ana.setOnClickListener(x -> canliTara(m));
+        satir.addView(ana, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
+        Button diger = Ui.buton(this, "🖼", false);
+        diger.setTextSize(20);
+        diger.setPadding(0, 0, 0, 0);
+        diger.setOnClickListener(x -> kaynakSec(m));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 52));
+        lp.leftMargin = Ui.dp(this, 8);
+        satir.addView(diger, lp);
+        return satir;
+    }
+
+    private void canliTara(int m) {
+        mod = m;
+        startActivityForResult(new Intent(this, TaraActivity.class)
+                .putExtra("mod", m == MOD_IP ? TaraActivity.MOD_AG : TaraActivity.MOD_TUMU), KOD_TARA);
+    }
+
     private void kaynakSec(int m) {
         mod = m;
         dialog().setTitle(m == MOD_IP ? "IP / MAC oku" : "Ekrandan oku")
-                .setItems(new String[]{"📹  Canlı tara (önerilen)", "📷  Fotoğraf çek", "🖼  Galeriden seç"}, (d, i) -> {
+                .setItems(new String[]{"📷  Fotoğraf çek", "🖼  Galeriden seç"}, (d, i) -> {
                     if (i == 0) {
-                        startActivityForResult(new Intent(this, TaraActivity.class)
-                                .putExtra("mod", m == MOD_IP ? TaraActivity.MOD_AG : TaraActivity.MOD_TUMU), KOD_TARA);
-                    } else if (i == 1) {
                         if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                             requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 21);
                         else fotoCek();
