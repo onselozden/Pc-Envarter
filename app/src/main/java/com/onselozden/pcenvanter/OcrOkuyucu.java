@@ -32,7 +32,7 @@ public final class OcrOkuyucu {
     private static final String[] AD = {"cihaz adi", "bilgisayar adi", "device name", "computer name",
             "tam bilgisayar adi", "full computer name"};
     private static final String[] CPU = {"islemci", "processor"};
-    private static final String[] RAM = {"yuklu ram", "yuklu bellek", "installed ram", "installed memory"};
+    private static final String[] RAM = {"takili ram", "yuklu ram", "yuklu bellek", "installed ram", "installed memory"};
     private static final String[] DISK = {"depolama", "storage"};
     private static final String[] DIGER = {"cihaz kimligi", "urun kimligi", "sistem turu", "kalem ve dokunma",
             "device id", "product id", "system type", "pen and touch", "calisma grubu", "workgroup",
@@ -132,7 +132,7 @@ public final class OcrOkuyucu {
 
     private static boolean etiketMi(String norm) {
         for (String[] grup : new String[][]{AD, CPU, RAM, DISK, DIGER})
-            for (String e : grup) if (norm.startsWith(e)) return true;
+            for (String e : grup) if (esles(norm, e, true) >= 0) return true;
         return false;
     }
 
@@ -140,15 +140,46 @@ public final class OcrOkuyucu {
         return s.replaceFirst("^[\\s:;.,\\-–—|·]+", "").trim();
     }
 
+    /** Satırın başında etiket varsa (OCR hatalarına toleranslı) etiketin bittiği indeksi döndürür, yoksa -1. */
+    static int esles(String norm, String e, boolean bulanik) {
+        int bas = 0;
+        while (bas < norm.length() && bas < 4 && !Character.isLetter(norm.charAt(bas))) bas++;
+        if (norm.startsWith(e, bas)) return bas + e.length();
+        if (!bulanik || e.length() < 6) return -1;
+        int en = -1, enD = 99;
+        for (int k = e.length() - 2; k <= e.length() + 2; k++) {
+            if (bas + k > norm.length()) break;
+            if (bas + k < norm.length() && Character.isLetter(norm.charAt(bas + k))
+                    && bas + k > 0 && Character.isLetter(norm.charAt(bas + k - 1))) continue; // kelime ortasında bitmesin
+            int d = mesafe(norm.substring(bas, bas + k), e);
+            if (d < enD) { enD = d; en = bas + k; }
+        }
+        return enD <= 2 ? en : -1;
+    }
+
+    private static int mesafe(String a, String b) {
+        int[] o = new int[b.length() + 1], y = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) o[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            y[0] = i;
+            for (int j = 1; j <= b.length(); j++)
+                y[j] = Math.min(Math.min(y[j - 1] + 1, o[j] + 1), o[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            int[] t = o; o = y; y = t;
+        }
+        return o[b.length()];
+    }
+
     private static String deger(List<Satir> s, String[] etiketler) {
-        for (int gecis = 0; gecis < 2; gecis++)
+        for (int gecis = 0; gecis < 3; gecis++)
             for (String e : etiketler)
                 for (Satir l : s) {
-                    int idx = l.norm.indexOf(e);
-                    if (idx < 0 || (gecis == 0 && idx > 2)) continue;
-                    String kalan = temizBas(l.yazi.substring(Math.min(l.yazi.length(), idx + e.length())));
+                    int son;
+                    if (gecis < 2) son = esles(l.norm, e, gecis == 1);
+                    else { int idx = l.norm.indexOf(e); son = idx < 0 ? -1 : idx + e.length(); }
+                    if (son < 0) continue;
+                    String kalan = temizBas(l.yazi.substring(Math.min(l.yazi.length(), son)));
                     if (kalan.length() >= 2) return kalan;
-                    if (gecis == 1) continue;
+                    if (gecis == 2) continue;
                     Satir yan = yanindaki(s, l);
                     if (yan != null) return temizBas(yan.yazi);
                     Satir alt = altindaki(s, l);
@@ -161,7 +192,7 @@ public final class OcrOkuyucu {
         Satir en = null;
         for (Satir m : s) {
             if (m == l) continue;
-            if (Math.abs(m.r.centerY() - l.r.centerY()) > l.h() * 0.6) continue;
+            if (Math.abs(m.r.centerY() - l.r.centerY()) > l.h() * 0.85) continue;
             if (m.r.left < l.r.left + l.r.width() / 2) continue;
             if (etiketMi(m.norm)) continue;
             if (en == null || m.r.left < en.r.left) en = m;
