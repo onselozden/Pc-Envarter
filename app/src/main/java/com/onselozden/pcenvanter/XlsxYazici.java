@@ -15,10 +15,10 @@ import java.util.zip.ZipOutputStream;
 
 /** Bağımlılıksız basit .xlsx yazıcı. */
 public final class XlsxYazici {
-    private static final String[] BASLIK = {"Sıra", "Bölüm", "PC Adı", "Kullanan Kişi", "IP Adresi",
+    private static final String[] BASLIK = {"Sıra", "Bölüm", "PC Adı", "Kullanan Kişi", "IP Adresi", "MAC Adresi",
             "İşlemci", "RAM", "Disk", "Not"};
-    private static final int[] GENISLIK = {6, 16, 20, 22, 15, 42, 9, 24, 30};
-    private static final String HARF = "ABCDEFGHI";
+    private static final int[] GENISLIK = {6, 16, 20, 22, 15, 19, 42, 9, 24, 30};
+    private static final String HARF = "ABCDEFGHIJ";
     private static final String NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static final String NSR = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final String XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
@@ -51,7 +51,7 @@ public final class XlsxYazici {
             ekle(z, "xl/workbook.xml", XML
                     + "<workbook xmlns=\"" + NS + "\" xmlns:r=\"" + NSR + "\">"
                     + "<sheets><sheet name=\"PC Envanter\" sheetId=\"1\" r:id=\"rId1\"/></sheets>"
-                    + "<definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'PC Envanter'!$A$3:$I$" + son + "</definedName></definedNames>"
+                    + "<definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'PC Envanter'!$A$3:$J$" + son + "</definedName></definedNames>"
                     + "</workbook>");
             ekle(z, "xl/_rels/workbook.xml.rels", XML
                     + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
@@ -107,7 +107,7 @@ public final class XlsxYazici {
     private static String sayfa(Veri.Firma f, List<Veri.Pc> liste, int son, String tarih) {
         StringBuilder b = new StringBuilder(XML);
         b.append("<worksheet xmlns=\"").append(NS).append("\" xmlns:r=\"").append(NSR).append("\">");
-        b.append("<dimension ref=\"A1:I").append(son).append("\"/>");
+        b.append("<dimension ref=\"A1:J").append(son).append("\"/>");
         b.append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"3\" topLeftCell=\"A4\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
         b.append("<sheetFormatPr defaultRowHeight=\"15\"/><cols>");
         for (int i = 0; i < GENISLIK.length; i++)
@@ -127,16 +127,16 @@ public final class XlsxYazici {
             int s = zebra ? 3 : 2, sc = zebra ? 7 : 6;
             b.append("<row r=\"").append(r).append("\">");
             b.append("<c r=\"A").append(r).append("\" s=\"").append(sc).append("\"><v>").append(k + 1).append("</v></c>");
-            String[] d = {p.bolum, p.ad, p.kullanici, p.ip, p.islemci, p.ram, p.disk, p.notlar};
+            String[] d = {p.bolum, p.ad, p.kullanici, p.ip, p.mac, p.islemci, p.ram, p.disk, p.notlar};
             for (int i = 0; i < d.length; i++) {
-                int st = (i == 3 || i == 5) ? sc : s;
+                int st = (i == 3 || i == 4 || i == 6) ? sc : s;
                 hucre(b, HARF.charAt(i + 1) + String.valueOf(r), st, d[i]);
             }
             b.append("</row>");
         }
         b.append("</sheetData>");
-        b.append("<autoFilter ref=\"A3:I").append(son).append("\"/>");
-        b.append("<mergeCells count=\"2\"><mergeCell ref=\"A1:I1\"/><mergeCell ref=\"A2:I2\"/></mergeCells>");
+        b.append("<autoFilter ref=\"A3:J").append(son).append("\"/>");
+        b.append("<mergeCells count=\"2\"><mergeCell ref=\"A1:J1\"/><mergeCell ref=\"A2:J2\"/></mergeCells>");
         b.append("<pageMargins left=\"0.4\" right=\"0.4\" top=\"0.5\" bottom=\"0.5\" header=\"0.3\" footer=\"0.3\"/>");
         b.append("<pageSetup orientation=\"landscape\"/>");
         b.append("</worksheet>");

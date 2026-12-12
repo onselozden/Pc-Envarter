@@ -48,7 +48,7 @@ public class FirmaActivity extends BaseActivity {
         satir.addView(excel, l2);
         ic.addView(satir, Ui.tam(this, 4));
 
-        ara = Ui.giris(this, "Ara (PC adı, kişi, IP, bölüm…)", 5101);
+        ara = Ui.giris(this, "Ara (PC adı, kişi, IP, MAC, bölüm…)", 5101);
         ara.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int c, int d) {}
             public void onTextChanged(CharSequence s, int a, int c, int d) {}
@@ -76,7 +76,7 @@ public class FirmaActivity extends BaseActivity {
         String q = kucuk(ara.getText().toString().trim());
         List<Veri.Pc> l = new ArrayList<>();
         for (Veri.Pc p : Veri.sirali(firma)) {
-            if (!q.isEmpty() && !kucuk(Ui.birlestir(" ", p.ad, p.kullanici, p.ip, p.bolum, p.islemci, p.notlar)).contains(q)) continue;
+            if (!q.isEmpty() && !kucuk(Ui.birlestir(" ", p.ad, p.kullanici, p.ip, p.mac, p.bolum, p.islemci, p.notlar)).contains(q)) continue;
             l.add(p);
         }
         sayac.setText(q.isEmpty() ? "Toplam " + firma.pcler.size() + " bilgisayar" : l.size() + " sonuç");
@@ -97,7 +97,7 @@ public class FirmaActivity extends BaseActivity {
             }
             LinearLayout k = Ui.kart(this, true);
             k.addView(Ui.metin(this, p.ad.isEmpty() ? "(adsız)" : p.ad, 16, Ui.yazi(this), true));
-            String s2 = Ui.birlestir("  ·  ", p.kullanici, p.ip);
+            String s2 = Ui.birlestir("  ·  ", p.kullanici, p.ip, p.mac);
             if (!s2.isEmpty()) k.addView(Ui.metin(this, s2, 14, Ui.yazi(this), false), Ui.tam(this, 2));
             String s3 = Ui.birlestir("  ·  ", p.islemci, p.ram, p.disk);
             if (!s3.isEmpty()) k.addView(Ui.metin(this, s3, 12, Ui.soluk(this), false), Ui.tam(this, 2));

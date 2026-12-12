@@ -36,7 +36,7 @@ public class PcActivity extends BaseActivity {
 
     private Veri.Firma firma;
     private Veri.Pc pc;
-    private EditText edAd, edIp, edKul, edCpu, edRam, edDisk, edNot;
+    private EditText edAd, edIp, edMac, edKul, edCpu, edRam, edDisk, edNot;
     private AutoCompleteTextView edBolum;
     private int mod = MOD_TUMU;
     private TextRecognizer okuyucu;
@@ -74,13 +74,21 @@ public class PcActivity extends BaseActivity {
         ipSatir.setOrientation(LinearLayout.HORIZONTAL);
         ipSatir.setGravity(Gravity.CENTER_VERTICAL);
         ipSatir.addView(edIp, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Button ipOku = Ui.buton(this, "📷 IP Oku", false);
+        Button ipOku = Ui.buton(this, "📷 Ağ Oku", false);
         ipOku.setOnClickListener(x -> kaynakSec(MOD_IP));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.leftMargin = Ui.dp(this, 8);
         ipSatir.addView(ipOku, lp);
         alan(ic, "IP Adresi", ipSatir);
-        ic.addView(Ui.metin(this, "cmd › ipconfig ekranını çekin", 12, Ui.soluk(this), false), Ui.tam(this, 4));
+
+        edMac = Ui.giris(this, "Örn. 00-1A-2B-3C-4D-5E", 6009);
+        edMac.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        alan(ic, "MAC Adresi", edMac);
+        ic.addView(Ui.metin(this, "“Ağ Oku” ile IP ve MAC birlikte dolar. Çekilecek ekranlar:\n"
+                + "• Win 11: Ayarlar › Ağ ve İnternet › Ethernet / Wi-Fi › özellikler\n"
+                + "• Win 10: Ayarlar › Ağ ve İnternet › Durum › Özellikler\n"
+                + "• Eski: Ağ bağlantısı › Durum › Ayrıntılar…\n"
+                + "• cmd › ipconfig /all", 12, Ui.soluk(this), false), Ui.tam(this, 6));
 
         edKul = Ui.giris(this, "Ad Soyad", 6003);
         edKul.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
@@ -119,14 +127,14 @@ public class PcActivity extends BaseActivity {
                 if (!kaydet()) return;
                 Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
                 pc = null;
-                for (EditText e : new EditText[]{edAd, edIp, edKul, edCpu, edRam, edDisk, edNot}) e.setText("");
+                for (EditText e : new EditText[]{edAd, edIp, edMac, edKul, edCpu, edRam, edDisk, edNot}) e.setText("");
                 edAd.requestFocus();
             });
             ic.addView(yeni, Ui.tam(this, 10));
         }
 
         if (pc != null && b == null) {
-            edAd.setText(pc.ad); edIp.setText(pc.ip); edKul.setText(pc.kullanici);
+            edAd.setText(pc.ad); edIp.setText(pc.ip); edMac.setText(pc.mac); edKul.setText(pc.kullanici);
             edBolum.setText(pc.bolum); edCpu.setText(pc.islemci); edRam.setText(pc.ram);
             edDisk.setText(pc.disk); edNot.setText(pc.notlar);
         }
@@ -168,7 +176,7 @@ public class PcActivity extends BaseActivity {
     private static String t(EditText e) { return e.getText().toString().trim(); }
 
     private boolean kaydet() {
-        if (t(edAd).isEmpty() && t(edKul).isEmpty() && t(edIp).isEmpty()) {
+        if (t(edAd).isEmpty() && t(edKul).isEmpty() && t(edIp).isEmpty() && t(edMac).isEmpty()) {
             edAd.setError("PC adını girin");
             edAd.requestFocus();
             return false;
@@ -181,7 +189,7 @@ public class PcActivity extends BaseActivity {
             firma.pcler.add(p);
             pc = p;
         }
-        p.ad = t(edAd); p.ip = t(edIp); p.kullanici = t(edKul); p.bolum = t(edBolum);
+        p.ad = t(edAd); p.ip = t(edIp); p.mac = t(edMac); p.kullanici = t(edKul); p.bolum = t(edBolum);
         p.islemci = t(edCpu); p.ram = t(edRam); p.disk = t(edDisk); p.notlar = t(edNot);
         v.bolumEkle(p.bolum);
         v.kaydet();
@@ -199,7 +207,7 @@ public class PcActivity extends BaseActivity {
 
     private void kaynakSec(int m) {
         mod = m;
-        dialog().setTitle(m == MOD_IP ? "IP adresini oku" : "Ekrandan oku")
+        dialog().setTitle(m == MOD_IP ? "IP / MAC oku" : "Ekrandan oku")
                 .setItems(new String[]{"📷  Fotoğraf çek", "🖼  Galeriden seç"}, (d, i) -> {
                     if (i == 0) {
                         Intent k = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
@@ -249,21 +257,44 @@ public class PcActivity extends BaseActivity {
     }
 
     private void uygula(OcrOkuyucu.Sonuc s, int m) {
-        if (m == MOD_IP) {
-            if (s.ipler.isEmpty()) { Toast.makeText(this, "IP adresi bulunamadı. Ekranı daha yakından çekin.", Toast.LENGTH_LONG).show(); return; }
-            if (s.ipler.size() == 1) { edIp.setText(s.ipler.get(0)); Toast.makeText(this, "IP: " + s.ipler.get(0), Toast.LENGTH_SHORT).show(); return; }
-            String[] a = s.ipler.toArray(new String[0]);
-            dialog().setTitle("Hangi IP?").setItems(a, (d, i) -> edIp.setText(a[i])).show();
-            return;
-        }
+        if (m == MOD_IP) { agUygula(s, true); return; }
         List<String> dolan = new ArrayList<>();
         if (s.pcAdi != null) { edAd.setText(s.pcAdi); dolan.add("PC adı"); }
         if (s.islemci != null) { edCpu.setText(s.islemci); dolan.add("İşlemci"); }
         if (s.ram != null) { edRam.setText(s.ram); dolan.add("RAM"); }
         if (s.disk != null) { edDisk.setText(s.disk); dolan.add("Disk"); }
         if (!s.ipler.isEmpty() && t(edIp).isEmpty()) { edIp.setText(s.ipler.get(0)); dolan.add("IP"); }
+        String mc = !s.ipMac.isEmpty() ? s.ipMac.get(0) : (s.macler.size() == 1 ? s.macler.get(0) : null);
+        if (mc != null && t(edMac).isEmpty()) { edMac.setText(mc); dolan.add("MAC"); }
         Toast.makeText(this, dolan.isEmpty() ? "Bilgi bulunamadı. Ekranı düz ve net çekin."
                 : "Dolduruldu: " + String.join(", ", dolan), Toast.LENGTH_LONG).show();
+    }
+
+    private void agUygula(OcrOkuyucu.Sonuc s, boolean mesaj) {
+        if (s.ipler.isEmpty() && s.macler.isEmpty()) {
+            Toast.makeText(this, "IP / MAC bulunamadı. Ekranı daha yakından çekin.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (s.ipler.size() > 1) {
+            String[] a = new String[s.ipler.size()];
+            for (int i = 0; i < a.length; i++)
+                a[i] = s.ipler.get(i) + (s.ipMac.get(i) != null ? "\nMAC " + s.ipMac.get(i) : "");
+            dialog().setTitle("Hangi bağdaştırıcı?").setItems(a, (d, i) -> {
+                edIp.setText(s.ipler.get(i));
+                if (s.ipMac.get(i) != null) edMac.setText(s.ipMac.get(i));
+            }).show();
+            return;
+        }
+        if (s.ipler.size() == 1) {
+            edIp.setText(s.ipler.get(0));
+            String mc = s.ipMac.get(0);
+            if (mc != null) edMac.setText(mc);
+            if (mesaj) Toast.makeText(this, "IP: " + s.ipler.get(0) + (mc != null ? "\nMAC: " + mc : ""), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (s.macler.size() == 1) { edMac.setText(s.macler.get(0)); Toast.makeText(this, "MAC: " + s.macler.get(0), Toast.LENGTH_SHORT).show(); return; }
+        String[] a = s.macler.toArray(new String[0]);
+        dialog().setTitle("Hangi MAC?").setItems(a, (d, i) -> edMac.setText(a[i])).show();
     }
 
     @Override

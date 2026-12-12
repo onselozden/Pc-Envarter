@@ -17,6 +17,9 @@ public final class OcrOkuyucu {
     public static final class Sonuc {
         public String pcAdi, islemci, ram, disk;
         public final List<String> ipler = new ArrayList<>();
+        public final List<String> macler = new ArrayList<>();
+        /** IP ile aynı bağdaştırıcıya ait MAC (yoksa null), ipler ile aynı sırada. */
+        public final List<String> ipMac = new ArrayList<>();
     }
 
     private static final class Satir {
@@ -36,12 +39,15 @@ public final class OcrOkuyucu {
             "etki alani", "domain", "bilgisayar aciklamasi", "computer description", "grafik karti",
             "graphics card", "ipv4", "ipv6", "alt ag maskesi", "subnet mask", "varsayilan ag gecidi",
             "default gateway", "baglantiya ozgu dns", "connection-specific dns", "fiziksel adres",
-            "physical address", "dhcp", "dns sunuculari", "dns servers", "surum", "edition", "version"};
+            "physical address", "dhcp", "dns sunuculari", "dns servers", "surum", "edition", "version", "fiziksel adres", "physical address", "baglanti noktasi",
+            "otomatik yapilandirma", "autoconfiguration", "kira", "lease"};
     private static final String[] HARIC = {"maske", "mask", "gecidi", "gateway", "dns", "dhcp", "sunucu",
             "server", "ipv6", "fiziksel", "physical"};
 
     private static final Pattern IP = Pattern.compile(
             "(?<![0-9])(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})(?![0-9])");
+    private static final Pattern MAC = Pattern.compile(
+            "(?<![0-9A-F-])([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})(?![0-9A-F-])");
     private static final Pattern BOYUT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(GB|MB|TB)", Pattern.CASE_INSENSITIVE);
 
     private OcrOkuyucu() {}
@@ -69,16 +75,41 @@ public final class OcrOkuyucu {
 
         Set<String> ip = new LinkedHashSet<>();
         Set<String> haric = new LinkedHashSet<>();
+        java.util.Map<String, Integer> ipY = new java.util.HashMap<>();
         for (Satir l : s) {
             boolean h = false;
             for (String k : HARIC) if (l.norm.contains(k)) { h = true; break; }
             if (!h && !l.norm.contains("ipv4")) continue;
             List<String> b = ipBul(l.yazi);
             if (b.isEmpty()) { Satir y = yanindaki(s, l); if (y != null) b = ipBul(y.yazi); }
-            if (h) haric.addAll(b); else ip.addAll(b);
+            if (h) haric.addAll(b);
+            else for (String x : b) { ip.add(x); if (!ipY.containsKey(x)) ipY.put(x, l.r.top); }
         }
-        for (Satir l : s) ip.addAll(ipBul(l.yazi));
+        for (Satir l : s) for (String x : ipBul(l.yazi)) { ip.add(x); if (!ipY.containsKey(x)) ipY.put(x, l.r.top); }
         for (String x : ip) if (!haric.contains(x)) o.ipler.add(x);
+
+        // MAC adresleri (Fiziksel adres)
+        List<String> mac = new ArrayList<>();
+        List<Integer> macY = new ArrayList<>();
+        for (Satir l : s) {
+            if (l.norm.contains("duid") || l.norm.contains("iaid")) continue;
+            List<String> b = macBul(l.yazi);
+            if (b.isEmpty() && (l.norm.contains("fiziksel adres") || l.norm.contains("physical address") || l.norm.contains("(mac)"))) {
+                Satir y = yanindaki(s, l);
+                if (y != null) b = macBul(y.yazi);
+            }
+            for (String x : b) if (!mac.contains(x)) { mac.add(x); macY.add(l.r.top); }
+        }
+        o.macler.addAll(mac);
+        for (String x : o.ipler) {
+            int y = ipY.containsKey(x) ? ipY.get(x) : 0;
+            int en = -1;
+            for (int i = 0; i < mac.size(); i++)            // aynı bloktaki: IP'nin üstündeki en yakın MAC
+                if (macY.get(i) <= y && (en < 0 || macY.get(i) > macY.get(en))) en = i;
+            if (en < 0) for (int i = 0; i < mac.size(); i++) // yoksa en yakın
+                if (en < 0 || Math.abs(macY.get(i) - y) < Math.abs(macY.get(en) - y)) en = i;
+            o.ipMac.add(en < 0 ? null : mac.get(en));
+        }
         return o;
     }
 
@@ -162,8 +193,22 @@ public final class OcrOkuyucu {
                 o[i] = Integer.parseInt(m.group(i + 1));
                 if (o[i] > 255) ok = false;
             }
-            if (!ok || o[0] == 0 || o[0] == 255 || o[0] == 127) continue;
+            if (!ok || o[0] == 0 || o[0] == 255 || o[0] == 127 || (o[0] == 169 && o[1] == 254)) continue;
             l.add(o[0] + "." + o[1] + "." + o[2] + "." + o[3]);
+        }
+        return l;
+    }
+
+    static List<String> macBul(String y) {
+        List<String> l = new ArrayList<>();
+        String t = y.toUpperCase(Locale.US).replace('O', '0').replace('I', '1').replace('L', '1').replace('S', '5');
+        Matcher m = MAC.matcher(t);
+        while (m.find()) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 1; i <= 6; i++) { if (i > 1) b.append('-'); b.append(m.group(i)); }
+            String x = b.toString();
+            if (x.equals("00-00-00-00-00-00") || x.equals("FF-FF-FF-FF-FF-FF") || x.startsWith("00-00-00-00-00")) continue;
+            l.add(x);
         }
         return l;
     }

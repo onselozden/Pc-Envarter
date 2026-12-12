@@ -18,7 +18,7 @@ import java.util.UUID;
 
 public final class Veri {
     public static final class Pc {
-        public String id, ad = "", ip = "", kullanici = "", bolum = "", islemci = "", ram = "", disk = "", notlar = "";
+        public String id, ad = "", ip = "", mac = "", kullanici = "", bolum = "", islemci = "", ram = "", disk = "", notlar = "";
     }
 
     public static final class Firma {
@@ -73,6 +73,7 @@ public final class Veri {
                         p.id = pj.optString("id", yeniId());
                         p.ad = pj.optString("ad");
                         p.ip = pj.optString("ip");
+                        p.mac = pj.optString("mac");
                         p.kullanici = pj.optString("kullanici");
                         p.bolum = pj.optString("bolum");
                         p.islemci = pj.optString("islemci");
@@ -101,7 +102,7 @@ public final class Veri {
                 JSONArray pa = new JSONArray();
                 for (Pc p : f.pcler) {
                     JSONObject pj = new JSONObject();
-                    pj.put("id", p.id); pj.put("ad", p.ad); pj.put("ip", p.ip);
+                    pj.put("id", p.id); pj.put("ad", p.ad); pj.put("ip", p.ip); pj.put("mac", p.mac);
                     pj.put("kullanici", p.kullanici); pj.put("bolum", p.bolum);
                     pj.put("islemci", p.islemci); pj.put("ram", p.ram);
                     pj.put("disk", p.disk); pj.put("not", p.notlar);
