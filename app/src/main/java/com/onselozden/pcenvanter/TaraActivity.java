@@ -45,7 +45,7 @@ import java.util.concurrent.Executors;
 public class TaraActivity extends ComponentActivity {
     public static final int MOD_TUMU = 0, MOD_AG = 1;
     private static final String[][] ALANLAR = {
-            {"ad", "PC adı"}, {"cpu", "İşlemci"}, {"ram", "RAM"}, {"disk", "Disk"}, {"win", "Windows"}, {"ip", "IP"}, {"mac", "MAC"}};
+            {"ad", "PC adı"}, {"cpu", "İşlemci"}, {"ram", "RAM"}, {"win", "Windows"}, {"ip", "IP"}, {"mac", "MAC"}};
 
     private final Map<String, Map<String, Integer>> oylar = new HashMap<>();
     private PreviewView onizleme;
@@ -192,7 +192,6 @@ public class TaraActivity extends ComponentActivity {
             oy("ad", s.pcAdi);
             oy("cpu", s.islemci);
             oy("ram", s.ram);
-            oy("disk", s.disk);
             oy("win", s.windows);
         }
         if (!s.ipler.isEmpty()) {
@@ -204,7 +203,7 @@ public class TaraActivity extends ComponentActivity {
         for (String[] a : ALANLAR) {
             if (mod == MOD_AG && !(a[0].equals("ip") || a[0].equals("mac"))) continue;
             String v = enIyi(a[0]);
-            if (mod == MOD_TUMU && v == null && (a[0].equals("ip") || a[0].equals("mac") || a[0].equals("disk"))) continue;
+            if (mod == MOD_TUMU && v == null && (a[0].equals("ip") || a[0].equals("mac"))) continue;
             if (b.length() > 0) b.append('\n');
             b.append(v != null ? "✓ " : "…  ").append(a[1]).append(": ").append(v != null ? v : "aranıyor");
         }
