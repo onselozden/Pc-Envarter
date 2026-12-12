@@ -1,0 +1,198 @@
+package com.onselozden.pcenvanter;
+
+import android.graphics.Rect;
+
+import com.google.mlkit.vision.text.Text;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Windows "Hakkında / Sistem" ekranı ve ipconfig fotoğrafından bilgi çıkarır. */
+public final class OcrOkuyucu {
+    public static final class Sonuc {
+        public String pcAdi, islemci, ram, disk;
+        public final List<String> ipler = new ArrayList<>();
+    }
+
+    private static final class Satir {
+        final String yazi, norm;
+        final Rect r;
+        Satir(String y, Rect r) { yazi = y; norm = normal(y); this.r = r; }
+        int h() { return Math.max(1, r.height()); }
+    }
+
+    private static final String[] AD = {"cihaz adi", "bilgisayar adi", "device name", "computer name",
+            "tam bilgisayar adi", "full computer name"};
+    private static final String[] CPU = {"islemci", "processor"};
+    private static final String[] RAM = {"yuklu ram", "yuklu bellek", "installed ram", "installed memory"};
+    private static final String[] DISK = {"depolama", "storage"};
+    private static final String[] DIGER = {"cihaz kimligi", "urun kimligi", "sistem turu", "kalem ve dokunma",
+            "device id", "product id", "system type", "pen and touch", "calisma grubu", "workgroup",
+            "etki alani", "domain", "bilgisayar aciklamasi", "computer description", "grafik karti",
+            "graphics card", "ipv4", "ipv6", "alt ag maskesi", "subnet mask", "varsayilan ag gecidi",
+            "default gateway", "baglantiya ozgu dns", "connection-specific dns", "fiziksel adres",
+            "physical address", "dhcp", "dns sunuculari", "dns servers", "surum", "edition", "version"};
+    private static final String[] HARIC = {"maske", "mask", "gecidi", "gateway", "dns", "dhcp", "sunucu",
+            "server", "ipv6", "fiziksel", "physical"};
+
+    private static final Pattern IP = Pattern.compile(
+            "(?<![0-9])(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})(?![0-9])");
+    private static final Pattern BOYUT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(GB|MB|TB)", Pattern.CASE_INSENSITIVE);
+
+    private OcrOkuyucu() {}
+
+    public static Sonuc coz(Text text) {
+        List<Satir> s = new ArrayList<>();
+        for (Text.TextBlock b : text.getTextBlocks())
+            for (Text.Line l : b.getLines()) {
+                Rect r = l.getBoundingBox();
+                if (r != null && l.getText() != null && !l.getText().trim().isEmpty()) s.add(new Satir(l.getText(), r));
+            }
+        s.sort((a, b) -> a.r.top != b.r.top ? Integer.compare(a.r.top, b.r.top) : Integer.compare(a.r.left, b.r.left));
+
+        Sonuc o = new Sonuc();
+        o.pcAdi = adDuzelt(deger(s, AD));
+        o.islemci = cpuDuzelt(deger(s, CPU));
+        o.ram = boyutDuzelt(deger(s, RAM));
+        String d = deger(s, DISK);
+        if (d != null) {
+            d = d.trim();
+            if (!d.matches(".*\\d.*")) d = null;
+            else if (d.length() > 60) d = d.substring(0, 60);
+        }
+        o.disk = d;
+
+        Set<String> ip = new LinkedHashSet<>();
+        Set<String> haric = new LinkedHashSet<>();
+        for (Satir l : s) {
+            boolean h = false;
+            for (String k : HARIC) if (l.norm.contains(k)) { h = true; break; }
+            if (!h && !l.norm.contains("ipv4")) continue;
+            List<String> b = ipBul(l.yazi);
+            if (b.isEmpty()) { Satir y = yanindaki(s, l); if (y != null) b = ipBul(y.yazi); }
+            if (h) haric.addAll(b); else ip.addAll(b);
+        }
+        for (Satir l : s) ip.addAll(ipBul(l.yazi));
+        for (String x : ip) if (!haric.contains(x)) o.ipler.add(x);
+        return o;
+    }
+
+    static String normal(String y) {
+        StringBuilder b = new StringBuilder(y.length());
+        for (int i = 0; i < y.length(); i++) {
+            char c = y.charAt(i);
+            switch (c) {
+                case 'İ': case 'I': case 'ı': b.append('i'); break;
+                case 'Ş': case 'ş': b.append('s'); break;
+                case 'Ğ': case 'ğ': b.append('g'); break;
+                case 'Ü': case 'ü': b.append('u'); break;
+                case 'Ö': case 'ö': b.append('o'); break;
+                case 'Ç': case 'ç': b.append('c'); break;
+                default: b.append(Character.toLowerCase(c));
+            }
+        }
+        return b.toString();
+    }
+
+    private static boolean etiketMi(String norm) {
+        for (String[] grup : new String[][]{AD, CPU, RAM, DISK, DIGER})
+            for (String e : grup) if (norm.startsWith(e)) return true;
+        return false;
+    }
+
+    private static String temizBas(String s) {
+        return s.replaceFirst("^[\\s:;.,\\-–—|·]+", "").trim();
+    }
+
+    private static String deger(List<Satir> s, String[] etiketler) {
+        for (int gecis = 0; gecis < 2; gecis++)
+            for (String e : etiketler)
+                for (Satir l : s) {
+                    int idx = l.norm.indexOf(e);
+                    if (idx < 0 || (gecis == 0 && idx > 2)) continue;
+                    String kalan = temizBas(l.yazi.substring(Math.min(l.yazi.length(), idx + e.length())));
+                    if (kalan.length() >= 2) return kalan;
+                    if (gecis == 1) continue;
+                    Satir yan = yanindaki(s, l);
+                    if (yan != null) return temizBas(yan.yazi);
+                    Satir alt = altindaki(s, l);
+                    if (alt != null) return temizBas(alt.yazi);
+                }
+        return null;
+    }
+
+    private static Satir yanindaki(List<Satir> s, Satir l) {
+        Satir en = null;
+        for (Satir m : s) {
+            if (m == l) continue;
+            if (Math.abs(m.r.centerY() - l.r.centerY()) > l.h() * 0.6) continue;
+            if (m.r.left < l.r.left + l.r.width() / 2) continue;
+            if (etiketMi(m.norm)) continue;
+            if (en == null || m.r.left < en.r.left) en = m;
+        }
+        return en;
+    }
+
+    private static Satir altindaki(List<Satir> s, Satir l) {
+        Satir en = null;
+        for (Satir m : s) {
+            if (m == l) continue;
+            if (m.r.top < l.r.bottom - l.h() * 0.3) continue;
+            if (m.r.top - l.r.bottom > l.h() * 1.8) continue;
+            if (Math.abs(m.r.left - l.r.left) > l.h() * 3) continue;
+            if (etiketMi(m.norm)) continue;
+            if (en == null || m.r.top < en.r.top) en = m;
+        }
+        return en;
+    }
+
+    static List<String> ipBul(String y) {
+        List<String> l = new ArrayList<>();
+        String t = y.replace('O', '0').replace('o', '0').replace('l', '1').replace('I', '1').replace('|', '1');
+        Matcher m = IP.matcher(t);
+        while (m.find()) {
+            int[] o = new int[4];
+            boolean ok = true;
+            for (int i = 0; i < 4; i++) {
+                o[i] = Integer.parseInt(m.group(i + 1));
+                if (o[i] > 255) ok = false;
+            }
+            if (!ok || o[0] == 0 || o[0] == 255 || o[0] == 127) continue;
+            l.add(o[0] + "." + o[1] + "." + o[2] + "." + o[3]);
+        }
+        return l;
+    }
+
+    private static String adDuzelt(String v) {
+        if (v == null) return null;
+        String t = v.trim().split("\\s+")[0].replaceAll("[^\\p{L}\\p{N}\\-_.]", "");
+        t = t.replaceAll("[.\\-_]+$", "");
+        return t.length() >= 2 ? t : null;
+    }
+
+    private static String cpuDuzelt(String v) {
+        if (v == null) return null;
+        String s = v.replace("(R)", "").replace("(r)", "").replace("(TM)", "").replace("(tm)", "")
+                .replace("®", "").replace("™", "").replaceAll("\\s+", " ").trim()
+                .replaceAll("(?i)(@\\s*[\\d.,]+\\s*GHz)\\s+[\\d.,]+\\s*GHz$", "$1");
+        return s.length() >= 3 ? s : null;
+    }
+
+    static String boyutDuzelt(String v) {
+        if (v == null || !v.matches(".*\\d.*")) return null;
+        Matcher m = BOYUT.matcher(v);
+        if (m.find()) {
+            try {
+                double d = Double.parseDouble(m.group(1).replace(',', '.'));
+                String n = d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d).replace('.', ',');
+                return n + " " + m.group(2).toUpperCase(Locale.US);
+            } catch (NumberFormatException ignored) {}
+        }
+        return v.length() > 30 ? v.substring(0, 30) : v;
+    }
+}

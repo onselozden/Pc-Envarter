@@ -1,0 +1,274 @@
+package com.onselozden.pcenvanter;
+
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
+
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+public class PcActivity extends BaseActivity {
+    private static final int KOD_KAMERA = 11, KOD_GALERI = 12, SIL = 7001;
+    private static final int MOD_TUMU = 0, MOD_IP = 1;
+
+    private Veri.Firma firma;
+    private Veri.Pc pc;
+    private EditText edAd, edIp, edKul, edCpu, edRam, edDisk, edNot;
+    private AutoCompleteTextView edBolum;
+    private int mod = MOD_TUMU;
+    private TextRecognizer okuyucu;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Veri v = Veri.al(this);
+        firma = v.firma(getIntent().getStringExtra("firma"));
+        if (firma == null) { finish(); return; }
+        String pcId = b != null ? b.getString("pc", getIntent().getStringExtra("pc")) : getIntent().getStringExtra("pc");
+        pc = Veri.pc(firma, pcId);
+        if (b != null) mod = b.getInt("mod", MOD_TUMU);
+        geriOk();
+        setTitle(pc == null ? "PC Ekle" : "PC Düzenle");
+
+        LinearLayout ic = sayfaKur();
+
+        LinearLayout ok = Ui.kart(this, false);
+        ok.addView(Ui.metin(this, "Otomatik doldur", 16, Ui.yazi(this), true));
+        ok.addView(Ui.metin(this, "Bilgisayarda Win + Pause tuşuna basın (Ayarlar › Sistem › Hakkında) ve ekranı çekin. "
+                + "PC adı, işlemci, RAM ve disk kendiliğinden dolar.", 13, Ui.soluk(this), false), Ui.tam(this, 6));
+        Button oku = Ui.buton(this, "📷  Ekrandan Oku", true);
+        oku.setOnClickListener(x -> kaynakSec(MOD_TUMU));
+        ok.addView(oku, Ui.tam(this, 12));
+        ic.addView(ok, Ui.tam(this, 4));
+
+        edAd = Ui.giris(this, "Örn. DESKTOP-AB12CD", 6001);
+        edAd.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        alan(ic, "PC Adı", edAd);
+
+        edIp = Ui.giris(this, "Örn. 10.20.24.55", 6002);
+        edIp.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        LinearLayout ipSatir = new LinearLayout(this);
+        ipSatir.setOrientation(LinearLayout.HORIZONTAL);
+        ipSatir.setGravity(Gravity.CENTER_VERTICAL);
+        ipSatir.addView(edIp, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Button ipOku = Ui.buton(this, "📷 IP Oku", false);
+        ipOku.setOnClickListener(x -> kaynakSec(MOD_IP));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = Ui.dp(this, 8);
+        ipSatir.addView(ipOku, lp);
+        alan(ic, "IP Adresi", ipSatir);
+        ic.addView(Ui.metin(this, "cmd › ipconfig ekranını çekin", 12, Ui.soluk(this), false), Ui.tam(this, 4));
+
+        edKul = Ui.giris(this, "Ad Soyad", 6003);
+        edKul.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        alan(ic, "Kullanan Kişi", edKul);
+
+        edBolum = new AutoCompleteTextView(this);
+        edBolum.setId(6004);
+        edBolum.setHint("Muhasebe, Satış…");
+        edBolum.setSingleLine(true);
+        edBolum.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        Ui.stil(edBolum);
+        edBolum.setThreshold(1);
+        edBolum.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(v.bolumler)));
+        edBolum.setOnClickListener(x -> edBolum.showDropDown());
+        edBolum.setOnFocusChangeListener((x, f) -> { if (f) edBolum.post(edBolum::showDropDown); });
+        alan(ic, "Bölüm", edBolum);
+
+        edCpu = Ui.giris(this, "Örn. Intel Core i5-10400", 6005);
+        alan(ic, "İşlemci", edCpu);
+        edRam = Ui.giris(this, "Örn. 16 GB", 6006);
+        alan(ic, "RAM", edRam);
+        edDisk = Ui.giris(this, "Örn. 512 GB SSD", 6007);
+        alan(ic, "Disk (HDD / SSD)", edDisk);
+        edNot = Ui.giris(this, "İsteğe bağlı", 6008);
+        edNot.setSingleLine(false);
+        edNot.setMinLines(2);
+        edNot.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        alan(ic, "Not", edNot);
+
+        Button kaydet = Ui.buton(this, "Kaydet", true);
+        kaydet.setOnClickListener(x -> { if (kaydet()) finish(); });
+        ic.addView(kaydet, Ui.tam(this, 24));
+        if (pc == null) {
+            Button yeni = Ui.buton(this, "Kaydet + Yeni PC", false);
+            yeni.setOnClickListener(x -> {
+                if (!kaydet()) return;
+                Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
+                pc = null;
+                for (EditText e : new EditText[]{edAd, edIp, edKul, edCpu, edRam, edDisk, edNot}) e.setText("");
+                edAd.requestFocus();
+            });
+            ic.addView(yeni, Ui.tam(this, 10));
+        }
+
+        if (pc != null && b == null) {
+            edAd.setText(pc.ad); edIp.setText(pc.ip); edKul.setText(pc.kullanici);
+            edBolum.setText(pc.bolum); edCpu.setText(pc.islemci); edRam.setText(pc.ram);
+            edDisk.setText(pc.disk); edNot.setText(pc.notlar);
+        }
+    }
+
+    private void alan(LinearLayout ic, String etiket, android.view.View v) {
+        ic.addView(Ui.metin(this, etiket, 13, Ui.soluk(this), true), Ui.tam(this, 16));
+        ic.addView(v, Ui.tam(this, 6));
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle o) {
+        super.onSaveInstanceState(o);
+        o.putInt("mod", mod);
+        if (pc != null) o.putString("pc", pc.id);
+    }
+
+    @Override
+    protected void ekMenu(Menu m) {
+        if (pc != null) m.add(Menu.NONE, SIL, 10, "Sil");
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == SIL && pc != null) {
+            dialog().setTitle("Silinsin mi?")
+                    .setMessage((pc.ad.isEmpty() ? "(adsız)" : pc.ad) + " listeden silinecek.")
+                    .setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Sil", (d, i) -> {
+                        firma.pcler.remove(pc);
+                        Veri.al(this).kaydet();
+                        finish();
+                    }).show();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private static String t(EditText e) { return e.getText().toString().trim(); }
+
+    private boolean kaydet() {
+        if (t(edAd).isEmpty() && t(edKul).isEmpty() && t(edIp).isEmpty()) {
+            edAd.setError("PC adını girin");
+            edAd.requestFocus();
+            return false;
+        }
+        Veri v = Veri.al(this);
+        Veri.Pc p = pc;
+        if (p == null) {
+            p = new Veri.Pc();
+            p.id = Veri.yeniId();
+            firma.pcler.add(p);
+            pc = p;
+        }
+        p.ad = t(edAd); p.ip = t(edIp); p.kullanici = t(edKul); p.bolum = t(edBolum);
+        p.islemci = t(edCpu); p.ram = t(edRam); p.disk = t(edDisk); p.notlar = t(edNot);
+        v.bolumEkle(p.bolum);
+        v.kaydet();
+        edBolum.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(v.bolumler)));
+        return true;
+    }
+
+    // ---------- Kamera / OCR ----------
+
+    private Uri fotoUri() {
+        File dir = new File(getCacheDir(), "foto");
+        if (!dir.exists()) dir.mkdirs();
+        return FileProvider.getUriForFile(this, getPackageName() + ".dosya", new File(dir, "cekim.jpg"));
+    }
+
+    private void kaynakSec(int m) {
+        mod = m;
+        dialog().setTitle(m == MOD_IP ? "IP adresini oku" : "Ekrandan oku")
+                .setItems(new String[]{"📷  Fotoğraf çek", "🖼  Galeriden seç"}, (d, i) -> {
+                    if (i == 0) {
+                        Intent k = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        k.putExtra(MediaStore.EXTRA_OUTPUT, fotoUri());
+                        k.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        try { startActivityForResult(k, KOD_KAMERA); }
+                        catch (ActivityNotFoundException e) { Toast.makeText(this, "Kamera uygulaması bulunamadı", Toast.LENGTH_LONG).show(); }
+                    } else {
+                        Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+                        g.setType("image/*");
+                        try { startActivityForResult(g, KOD_GALERI); }
+                        catch (ActivityNotFoundException e) { Toast.makeText(this, "Galeri bulunamadı", Toast.LENGTH_LONG).show(); }
+                    }
+                }).show();
+    }
+
+    @Override
+    protected void onActivityResult(int kod, int sonuc, Intent data) {
+        super.onActivityResult(kod, sonuc, data);
+        if (sonuc != RESULT_OK) return;
+        if (kod == KOD_KAMERA) oku(fotoUri());
+        else if (kod == KOD_GALERI && data != null && data.getData() != null) oku(data.getData());
+    }
+
+    private void oku(Uri uri) {
+        InputImage img;
+        try { img = InputImage.fromFilePath(this, uri); }
+        catch (Exception e) { Toast.makeText(this, "Fotoğraf açılamadı", Toast.LENGTH_LONG).show(); return; }
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        int p = Ui.dp(this, 24);
+        l.setPadding(p, p, p, p);
+        l.addView(new ProgressBar(this));
+        TextView tv = Ui.metin(this, "Okunuyor…", 16, Ui.yazi(this), false);
+        tv.setPadding(Ui.dp(this, 16), 0, 0, 0);
+        l.addView(tv);
+        AlertDialog bekle = dialog().setView(l).setCancelable(false).show();
+        if (okuyucu == null) okuyucu = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        final int m = mod;
+        okuyucu.process(img)
+                .addOnSuccessListener(text -> { bekle.dismiss(); uygula(OcrOkuyucu.coz(text), m); })
+                .addOnFailureListener(e -> {
+                    bekle.dismiss();
+                    Toast.makeText(this, "Okunamadı: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+    }
+
+    private void uygula(OcrOkuyucu.Sonuc s, int m) {
+        if (m == MOD_IP) {
+            if (s.ipler.isEmpty()) { Toast.makeText(this, "IP adresi bulunamadı. Ekranı daha yakından çekin.", Toast.LENGTH_LONG).show(); return; }
+            if (s.ipler.size() == 1) { edIp.setText(s.ipler.get(0)); Toast.makeText(this, "IP: " + s.ipler.get(0), Toast.LENGTH_SHORT).show(); return; }
+            String[] a = s.ipler.toArray(new String[0]);
+            dialog().setTitle("Hangi IP?").setItems(a, (d, i) -> edIp.setText(a[i])).show();
+            return;
+        }
+        List<String> dolan = new ArrayList<>();
+        if (s.pcAdi != null) { edAd.setText(s.pcAdi); dolan.add("PC adı"); }
+        if (s.islemci != null) { edCpu.setText(s.islemci); dolan.add("İşlemci"); }
+        if (s.ram != null) { edRam.setText(s.ram); dolan.add("RAM"); }
+        if (s.disk != null) { edDisk.setText(s.disk); dolan.add("Disk"); }
+        if (!s.ipler.isEmpty() && t(edIp).isEmpty()) { edIp.setText(s.ipler.get(0)); dolan.add("IP"); }
+        Toast.makeText(this, dolan.isEmpty() ? "Bilgi bulunamadı. Ekranı düz ve net çekin."
+                : "Dolduruldu: " + String.join(", ", dolan), Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (okuyucu != null) okuyucu.close();
+        super.onDestroy();
+    }
+}

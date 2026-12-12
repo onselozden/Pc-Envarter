@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.onselozden.pcenvanter'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.onselozden.pcenvanter'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        imza {
+            storeFile file('imza.jks')
+            storePassword 'dosbil2026'
+            keyAlias 'pcenvanter'
+            keyPassword 'dosbil2026'
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.imza }
+        debug { signingConfig signingConfigs.imza }
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
