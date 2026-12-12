@@ -31,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PcActivity extends BaseActivity {
-    private static final int KOD_KAMERA = 11, KOD_GALERI = 12, KOD_TARA = 13, SIL = 7001;
+    private static final int KOD_KAMERA = 11, KOD_GALERI = 12, KOD_TARA = 13, KOD_SES_KUL = 31, KOD_SES_BOL = 32, SIL = 7001;
     private static final int MOD_TUMU = 0, MOD_IP = 1;
 
     private Veri.Firma firma;
@@ -92,7 +92,7 @@ public class PcActivity extends BaseActivity {
 
         edKul = Ui.giris(this, "Ad Soyad", 6003);
         edKul.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        alan(ic, "Kullanan Kişi", edKul);
+        alan(ic, "Kullanan Kişi", mikrofonlu(edKul, KOD_SES_KUL));
 
         edBolum = new AutoCompleteTextView(this);
         edBolum.setId(6004);
@@ -104,7 +104,7 @@ public class PcActivity extends BaseActivity {
         edBolum.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(v.bolumler)));
         edBolum.setOnClickListener(x -> edBolum.showDropDown());
         edBolum.setOnFocusChangeListener((x, f) -> { if (f) edBolum.post(edBolum::showDropDown); });
-        alan(ic, "Bölüm", edBolum);
+        alan(ic, "Bölüm", mikrofonlu(edBolum, KOD_SES_BOL));
 
         edCpu = Ui.giris(this, "Örn. Intel Core i5-10400", 6005);
         alan(ic, "İşlemci", edCpu);
@@ -140,6 +140,41 @@ public class PcActivity extends BaseActivity {
             edBolum.setText(pc.bolum); edCpu.setText(pc.islemci); edRam.setText(pc.ram);
             edDisk.setText(pc.disk); edWin.setText(pc.windows); edNot.setText(pc.notlar);
         }
+    }
+
+    private LinearLayout mikrofonlu(EditText e, int kod) {
+        LinearLayout satir = new LinearLayout(this);
+        satir.setOrientation(LinearLayout.HORIZONTAL);
+        satir.setGravity(Gravity.CENTER_VERTICAL);
+        satir.addView(e, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Button mik = Ui.buton(this, "🎤", false);
+        mik.setTextSize(20);
+        mik.setPadding(0, 0, 0, 0);
+        mik.setOnClickListener(x -> sesle(kod));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 48));
+        lp.leftMargin = Ui.dp(this, 8);
+        satir.addView(mik, lp);
+        return satir;
+    }
+
+    private void sesle(int kod) {
+        Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, kod == KOD_SES_KUL ? "Kullanan kişiyi söyleyin" : "Bölümü söyleyin");
+        try { startActivityForResult(i, kod); }
+        catch (Exception e) { Toast.makeText(this, "Sesle giriş bu telefonda yok (Google uygulaması gerekli)", Toast.LENGTH_LONG).show(); }
+    }
+
+    private static String basHarfBuyuk(String s) {
+        java.util.Locale tr = new java.util.Locale("tr", "TR");
+        StringBuilder b = new StringBuilder();
+        for (String w : s.trim().split("\\s+")) {
+            if (w.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            b.append(w.substring(0, 1).toUpperCase(tr)).append(w.substring(1));
+        }
+        return b.toString();
     }
 
     private void alan(LinearLayout ic, String etiket, android.view.View v) {
@@ -255,6 +290,16 @@ public class PcActivity extends BaseActivity {
     protected void onActivityResult(int kod, int sonuc, Intent data) {
         super.onActivityResult(kod, sonuc, data);
         if (sonuc != RESULT_OK) return;
+        if ((kod == KOD_SES_KUL || kod == KOD_SES_BOL) && data != null) {
+            java.util.ArrayList<String> l = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if (l == null || l.isEmpty()) return;
+            String v = basHarfBuyuk(l.get(0));
+            EditText e = kod == KOD_SES_KUL ? edKul : edBolum;
+            e.setText(v);
+            e.setSelection(e.length());
+            if (kod == KOD_SES_BOL) edBolum.dismissDropDown();
+            return;
+        }
         if (kod == KOD_TARA && data != null) {
             List<String> dolan = new ArrayList<>();
             doldur(data, "ad", edAd, "PC adı", dolan);
