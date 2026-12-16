@@ -36,6 +36,8 @@ public class PcActivity extends BaseActivity {
 
     private Veri.Firma firma;
     private Veri.Pc pc;
+    private TextView adUyari;
+    private boolean adProgramla;
     private EditText edAd, edIp, edMac, edKul, edCpu, edRam, edWin, edNot;
     private AutoCompleteTextView edBolum;
     private int mod = MOD_TUMU;
@@ -65,6 +67,14 @@ public class PcActivity extends BaseActivity {
         edAd = Ui.giris(this, "Örn. DESKTOP-AB12CD", 6001);
         edAd.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         alan(ic, "PC Adı", edAd);
+        adUyari = Ui.metin(this, "⚠ Sarı harfleri kontrol edin: I ↔ 1, O ↔ 0 ↔ Q karışabilir", 12, 0xFFE0A000, true);
+        adUyari.setVisibility(android.view.View.GONE);
+        ic.addView(adUyari, Ui.tam(this, 4));
+        edAd.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b2, int d) {}
+            public void onTextChanged(CharSequence c, int a, int b2, int d) {}
+            public void afterTextChanged(android.text.Editable e) { if (!adProgramla) adUyari.setVisibility(android.view.View.GONE); }
+        });
 
         edIp = Ui.giris(this, "Örn. 10.20.24.55", 6002);
         edIp.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -167,6 +177,22 @@ public class PcActivity extends BaseActivity {
             b.append(w.substring(0, 1).toUpperCase(tr)).append(w.substring(1));
         }
         return b.toString();
+    }
+
+    /** OCR'dan gelen PC adını yazar; karışabilen harfleri (I 1 l O 0 Q) sarıyla işaretler. */
+    private void adOkundu(String ad) {
+        android.text.SpannableString sp = new android.text.SpannableString(ad);
+        boolean var = false;
+        for (int i = 0; i < ad.length(); i++)
+            if ("I1lO0Q".indexOf(ad.charAt(i)) >= 0) {
+                sp.setSpan(new android.text.style.BackgroundColorSpan(0x88FFC107), i, i + 1,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                var = true;
+            }
+        adProgramla = true;
+        edAd.setText(sp);
+        adProgramla = false;
+        adUyari.setVisibility(var ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     private void alan(LinearLayout ic, String etiket, android.view.View v) {
@@ -315,7 +341,7 @@ public class PcActivity extends BaseActivity {
         }
         if (kod == KOD_TARA && data != null) {
             List<String> dolan = new ArrayList<>();
-            doldur(data, "ad", edAd, "PC adı", dolan);
+            if (data.getStringExtra("ad") != null) { adOkundu(data.getStringExtra("ad")); dolan.add("PC adı"); }
             doldur(data, "cpu", edCpu, "İşlemci", dolan);
             doldur(data, "ram", edRam, "RAM", dolan);
             doldur(data, "win", edWin, "Windows", dolan);
@@ -355,7 +381,7 @@ public class PcActivity extends BaseActivity {
     private void uygula(OcrOkuyucu.Sonuc s, int m) {
         if (m == MOD_IP) { agUygula(s, true); return; }
         List<String> dolan = new ArrayList<>();
-        if (s.pcAdi != null) { edAd.setText(s.pcAdi); dolan.add("PC adı"); }
+        if (s.pcAdi != null) { adOkundu(s.pcAdi); dolan.add("PC adı"); }
         if (s.islemci != null) { edCpu.setText(s.islemci); dolan.add("İşlemci"); }
         if (s.ram != null) { edRam.setText(s.ram); dolan.add("RAM"); }
         if (s.windows != null) { edWin.setText(s.windows); dolan.add("Windows"); }

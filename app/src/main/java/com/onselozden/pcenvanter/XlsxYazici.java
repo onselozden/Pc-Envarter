@@ -7,8 +7,11 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -25,43 +28,99 @@ public final class XlsxYazici {
 
     private XlsxYazici() {}
 
-    public static File yaz(Context c, Veri.Firma f, List<Veri.Pc> liste) throws IOException {
+    private static File temizKlasor(Context c) throws IOException {
         File dir = new File(c.getCacheDir(), "export");
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("klasör açılamadı");
         File[] eski = dir.listFiles();
         if (eski != null) for (File e : eski) e.delete();
-        Date simdi = new Date();
+        return dir;
+    }
+
+    private static String bugun(String desen) {
+        return new SimpleDateFormat(desen, Locale.US).format(new Date());
+    }
+
+    /** Tek firmanın listesi. */
+    public static File yaz(Context c, Veri.Firma f, List<Veri.Pc> liste) throws IOException {
         String ad = f.ad.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
         if (ad.isEmpty()) ad = "Firma";
-        File out = new File(dir, ad + " PC Envanter " + new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(simdi) + ".xlsx");
-        int son = 3 + liste.size();
+        File out = new File(temizKlasor(c), ad + " PC Envanter " + bugun("yyyy-MM-dd") + ".xlsx");
+        List<Veri.Firma> fl = new ArrayList<>();
+        fl.add(f);
+        List<List<Veri.Pc>> ll = new ArrayList<>();
+        ll.add(liste);
+        yazDosya(out, fl, ll);
+        return out;
+    }
+
+    /** Yedek: bütün firmalar, her firma ayrı sayfada. */
+    public static File yazHepsi(Context c, List<Veri.Firma> firmalar) throws IOException {
+        File out = new File(temizKlasor(c), "PC Envanter Yedek " + bugun("yyyy-MM-dd HH.mm") + ".xlsx");
+        List<List<Veri.Pc>> ll = new ArrayList<>();
+        for (Veri.Firma f : firmalar) ll.add(Veri.sirali(f));
+        yazDosya(out, firmalar, ll);
+        return out;
+    }
+
+    private static String sayfaAdi(String ad, Set<String> kullanilan) {
+        String s = ad.replaceAll("[\\[\\]:*?/\\\\']", " ").replaceAll("\\s+", " ").trim();
+        if (s.isEmpty()) s = "Firma";
+        if (s.length() > 28) s = s.substring(0, 28).trim();
+        String sonuc = s;
+        for (int i = 2; kullanilan.contains(sonuc.toLowerCase(Locale.ROOT)); i++) sonuc = s + " " + i;
+        kullanilan.add(sonuc.toLowerCase(Locale.ROOT));
+        return sonuc;
+    }
+
+    private static void yazDosya(File out, List<Veri.Firma> firmalar, List<List<Veri.Pc>> listeler) throws IOException {
+        int n = Math.max(1, firmalar.size());
+        String tarih = bugun("dd.MM.yyyy");
+        Set<String> kullanilan = new HashSet<>();
+        StringBuilder ct = new StringBuilder(XML)
+                .append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">")
+                .append("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>")
+                .append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>")
+                .append("<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>")
+                .append("<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
+        StringBuilder sheets = new StringBuilder(), names = new StringBuilder(), rels = new StringBuilder();
+        String[] adlar = new String[n];
+        for (int i = 0; i < n; i++) {
+            Veri.Firma f = i < firmalar.size() ? firmalar.get(i) : null;
+            adlar[i] = f == null ? "PC Envanter" : (firmalar.size() == 1 ? "PC Envanter" : sayfaAdi(f.ad, kullanilan));
+            int son = 3 + (f == null ? 0 : listeler.get(i).size());
+            ct.append("<Override PartName=\"/xl/worksheets/sheet").append(i + 1)
+                    .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+            sheets.append("<sheet name=\"").append(kacis(adlar[i])).append("\" sheetId=\"").append(i + 1)
+                    .append("\" r:id=\"rId").append(i + 1).append("\"/>");
+            names.append("<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"").append(i)
+                    .append("\" hidden=\"1\">'").append(kacis(adlar[i])).append("'!$A$3:$J$").append(son).append("</definedName>");
+            rels.append("<Relationship Id=\"rId").append(i + 1).append("\" Type=\"").append(NSR)
+                    .append("/worksheet\" Target=\"worksheets/sheet").append(i + 1).append(".xml\"/>");
+        }
+        ct.append("</Types>");
+        rels.append("<Relationship Id=\"rId").append(n + 1).append("\" Type=\"").append(NSR).append("/styles\" Target=\"styles.xml\"/>");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(out))) {
-            ekle(z, "[Content_Types].xml", XML
-                    + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
-                    + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
-                    + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
-                    + "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
-                    + "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
-                    + "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
-                    + "</Types>");
+            ekle(z, "[Content_Types].xml", ct.toString());
             ekle(z, "_rels/.rels", XML
                     + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
                     + "<Relationship Id=\"rId1\" Type=\"" + NSR + "/officeDocument\" Target=\"xl/workbook.xml\"/>"
                     + "</Relationships>");
-            ekle(z, "xl/workbook.xml", XML
-                    + "<workbook xmlns=\"" + NS + "\" xmlns:r=\"" + NSR + "\">"
-                    + "<sheets><sheet name=\"PC Envanter\" sheetId=\"1\" r:id=\"rId1\"/></sheets>"
-                    + "<definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'PC Envanter'!$A$3:$J$" + son + "</definedName></definedNames>"
-                    + "</workbook>");
+            ekle(z, "xl/workbook.xml", XML + "<workbook xmlns=\"" + NS + "\" xmlns:r=\"" + NSR + "\"><sheets>"
+                    + sheets + "</sheets><definedNames>" + names + "</definedNames></workbook>");
             ekle(z, "xl/_rels/workbook.xml.rels", XML
-                    + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
-                    + "<Relationship Id=\"rId1\" Type=\"" + NSR + "/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
-                    + "<Relationship Id=\"rId2\" Type=\"" + NSR + "/styles\" Target=\"styles.xml\"/>"
-                    + "</Relationships>");
+                    + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + rels + "</Relationships>");
             ekle(z, "xl/styles.xml", stiller());
-            ekle(z, "xl/worksheets/sheet1.xml", sayfa(f, liste, son, new SimpleDateFormat("dd.MM.yyyy", Locale.US).format(simdi)));
+            for (int i = 0; i < n; i++) {
+                if (i < firmalar.size()) {
+                    List<Veri.Pc> l = listeler.get(i);
+                    ekle(z, "xl/worksheets/sheet" + (i + 1) + ".xml", sayfa(firmalar.get(i), l, 3 + l.size(), tarih));
+                } else {
+                    Veri.Firma bos = new Veri.Firma();
+                    bos.ad = "Kayıt yok";
+                    ekle(z, "xl/worksheets/sheet1.xml", sayfa(bos, new ArrayList<>(), 3, tarih));
+                }
+            }
         }
-        return out;
     }
 
     private static void ekle(ZipOutputStream z, String ad, String icerik) throws IOException {

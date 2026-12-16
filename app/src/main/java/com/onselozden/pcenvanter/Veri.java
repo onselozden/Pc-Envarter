@@ -145,6 +145,55 @@ public final class Veri {
         bolumler.add(b.trim());
     }
 
+    public Firma firmaBulAd(String ad) {
+        Collator c = siralayici();
+        for (Firma f : firmalar) if (c.compare(f.ad.trim(), ad.trim()) == 0) return f;
+        return null;
+    }
+
+    /** Excel'den gelen satırları firmaya ekler; aynı PC adındakileri günceller. Dönüş: {eklenen, guncellenen, yeniFirma}. */
+    public int[] iceAktar(String firmaAd, List<java.util.Map<String, String>> satirlar) {
+        int yeni = 0;
+        Firma f = firmaBulAd(firmaAd);
+        if (f == null) {
+            f = new Firma();
+            f.id = yeniId();
+            f.ad = firmaAd.trim();
+            firmalar.add(f);
+            yeni = 1;
+        }
+        Collator c = siralayici();
+        int eklenen = 0, guncellenen = 0;
+        for (java.util.Map<String, String> m : satirlar) {
+            String ad = deger(m, "ad");
+            if (ad.isEmpty() && deger(m, "kullanici").isEmpty() && deger(m, "ip").isEmpty()) continue;
+            Pc p = null;
+            if (!ad.isEmpty()) for (Pc x : f.pcler) if (c.compare(x.ad, ad) == 0) { p = x; break; }
+            if (p == null) {
+                p = new Pc();
+                p.id = yeniId();
+                f.pcler.add(p);
+                eklenen++;
+            } else guncellenen++;
+            p.ad = ad;
+            p.ip = deger(m, "ip");
+            p.mac = deger(m, "mac");
+            p.kullanici = deger(m, "kullanici");
+            p.bolum = deger(m, "bolum");
+            p.islemci = deger(m, "islemci");
+            p.ram = deger(m, "ram");
+            p.windows = deger(m, "windows");
+            p.notlar = deger(m, "notlar");
+            bolumEkle(p.bolum);
+        }
+        return new int[]{eklenen, guncellenen, yeni};
+    }
+
+    private static String deger(java.util.Map<String, String> m, String k) {
+        String v = m.get(k);
+        return v == null ? "" : v.trim();
+    }
+
     /** Bölüme, sonra PC adına göre sıralı liste. */
     public static List<Pc> sirali(Firma f) {
         List<Pc> l = new ArrayList<>(f.pcler);

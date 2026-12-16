@@ -178,11 +178,35 @@ public class TaraActivity extends ComponentActivity {
     private String enIyi(String alan) {
         Map<String, Integer> m = oylar.get(alan);
         if (m == null) return null;
+        if (alan.equals("ad")) return harfHarf(m);
         String en = null;
         int sayi = 0;
         for (Map.Entry<String, Integer> e : m.entrySet())
             if (e.getValue() > sayi) { en = e.getKey(); sayi = e.getValue(); }
         return en;
+    }
+
+    /** PC adı: en sık görülen uzunluktaki okumalardan her konum için en çok okunan harf (I/1, O/Q/0 karışmasına karşı). */
+    private static String harfHarf(Map<String, Integer> m) {
+        Map<Integer, Integer> uzunluk = new HashMap<>();
+        for (Map.Entry<String, Integer> e : m.entrySet())
+            uzunluk.merge(e.getKey().length(), e.getValue(), Integer::sum);
+        int L = -1, en = 0;
+        for (Map.Entry<Integer, Integer> e : uzunluk.entrySet())
+            if (e.getValue() > en) { en = e.getValue(); L = e.getKey(); }
+        if (L <= 0) return null;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < L; i++) {
+            Map<Character, Integer> say = new LinkedHashMap<>();
+            for (Map.Entry<String, Integer> e : m.entrySet())
+                if (e.getKey().length() == L) say.merge(e.getKey().charAt(i), e.getValue(), Integer::sum);
+            char c = '?';
+            int n = 0;
+            for (Map.Entry<Character, Integer> e : say.entrySet())
+                if (e.getValue() > n) { n = e.getValue(); c = e.getKey(); }
+            b.append(c);
+        }
+        return b.toString();
     }
 
     private void isle(OcrOkuyucu.Sonuc s) {

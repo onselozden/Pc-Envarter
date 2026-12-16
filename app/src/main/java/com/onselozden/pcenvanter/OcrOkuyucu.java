@@ -29,8 +29,11 @@ public final class OcrOkuyucu {
         int h() { return Math.max(1, r.height()); }
     }
 
-    private static final String[] AD = {"cihaz adi", "bilgisayar adi", "device name", "computer name",
-            "tam bilgisayar adi", "full computer name"};
+    private static final String[] AD = {"cihaz adi", "bilgisayar adi", "pc adi", "device name", "computer name",
+            "pc name", "tam bilgisayar adi", "full computer name"};
+    /** Etiketle başlayan ama değer satırı olmayan başlık/bağlantılar (ör. Win7: "Bilgisayar adı, etki alanı ve çalışma grubu ayarları"). */
+    private static final String[] BASLIK_SATIRI = {"etki alani ve", "calisma grubu ayar", "ayarlari", "ayarlar", "settings",
+            "degistir", "yeniden adlandir", "rename", "domain and workgroup"};
     private static final String[] CPU = {"islemci", "processor"};
     private static final String[] RAM = {"takili ram", "yuklu ram", "yuklu bellek", "installed ram", "installed memory"};
     private static final String[] DISK = {"depolama", "storage"};
@@ -40,22 +43,27 @@ public final class OcrOkuyucu {
             "graphics card", "ipv4", "ipv6", "alt ag maskesi", "subnet mask", "varsayilan ag gecidi",
             "default gateway", "baglantiya ozgu dns", "connection-specific dns", "fiziksel adres",
             "physical address", "dhcp", "dns sunuculari", "dns servers", "surum", "edition", "version", "fiziksel adres", "physical address", "baglanti noktasi",
-            "otomatik yapilandirma", "autoconfiguration", "kira", "lease"};
+            "otomatik yapilandirma", "autoconfiguration", "kira", "lease", "donanim", "gelismis", "sistem korumasi",
+            "uzak", "hardware", "advanced", "system protection", "remote", "surucu", "driver", "uretici", "manufacturer",
+            "aciklama", "description", "yuklenme tarihi", "isletim sistemi derlemesi", "deneyim", "experience"};
     private static final String[] HARIC = {"maske", "mask", "gecidi", "gateway", "dns", "dhcp", "sunucu",
-            "server", "ipv6", "fiziksel", "physical"};
+            "server", "ipv6", "fiziksel", "physical", "surucu", "driver", "surum", "version", "derleme", "build",
+            "tarih", "date"};
 
     private static final Pattern IP = Pattern.compile(
-            "(?<![0-9])(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})(?![0-9])");
+            "(?<![0-9])(?<![0-9][.,])(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})\\s?[.,]\\s?(\\d{1,3})(?![0-9])(?![.,][0-9])");
     private static final Pattern MAC = Pattern.compile(
             "(?<![0-9A-F-])([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})[-:]\\s?([0-9A-F]{2})(?![0-9A-F-])");
     private static final Pattern CPU_ICERIK = Pattern.compile(
             "(?i)(intel|amd|apple\\s*m\\d|ryzen|celeron|pentium|xeon|athlon|core\\s*(\\(tm\\))?\\s*(i|ultra)\\s?\\d)");
     private static final Pattern WIN = Pattern.compile(
-            "(?i)windows\\s*(1[01]|8\\.1|7|server\\s*20\\d\\d)\\b\\s*([\\p{L} ]{0,40})");
+            "(?i)windows\\s*(1[01]|8[.,]1|8|7|vista|server\\s*20\\d\\d)\\b\\s*([\\p{L} ]{0,40})");
+    private static final Pattern SERVICE_PACK = Pattern.compile("(?i)service\\s*pack\\s*(\\d)");
     private static final Pattern WIN_SURUM = Pattern.compile("(?i)(?<![0-9A-Z])(\\d{2}H[12])(?![0-9A-Z])");
     private static final String[] WIN_KELIME = {"home", "pro", "enterprise", "education", "ev", "eğitim", "egitim",
             "kurumsal", "workstations", "for", "iot", "ltsc", "ltsb", "single", "language", "tek", "dil", "n", "s",
-            "standard", "datacenter", "essentials", "core", "insider", "preview", "mode", "modu"};
+            "standard", "datacenter", "essentials", "core", "insider", "preview", "mode", "modu", "ultimate", "professional",
+            "premium", "basic", "starter", "profesyonel", "edition"};
     private static final Pattern BOYUT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(GB|MB|TB)", Pattern.CASE_INSENSITIVE);
 
     private OcrOkuyucu() {}
@@ -73,7 +81,7 @@ public final class OcrOkuyucu {
         StringBuilder hb = new StringBuilder();
         for (Satir l : s) hb.append(l.yazi).append('\n');
         o.ham = hb.toString().trim();
-        o.pcAdi = adDuzelt(deger(s, AD));
+        o.pcAdi = adDuzelt(deger(s, AD, 3));
         o.islemci = cpuDuzelt(deger(s, CPU));
         o.ram = boyutDuzelt(deger(s, RAM));
         o.windows = windowsBul(s);
@@ -195,6 +203,15 @@ public final class OcrOkuyucu {
     }
 
     private static String deger(List<Satir> s, String[] etiketler) {
+        return deger(s, etiketler, 99);
+    }
+
+    private static boolean uygun(String v, int maxKelime) {
+        return v != null && v.length() >= 2 && v.trim().split("\\s+").length <= maxKelime;
+    }
+
+    /** maxKelime: değer bundan çok kelimeliyse (ör. açıklama cümlesi) kabul edilmez. */
+    private static String deger(List<Satir> s, String[] etiketler, int maxKelime) {
         for (int gecis = 0; gecis < 3; gecis++)
             for (String e : etiketler)
                 for (Satir l : s) {
@@ -202,15 +219,26 @@ public final class OcrOkuyucu {
                     if (gecis < 2) son = esles(l.norm, e, gecis == 1);
                     else { int idx = l.norm.indexOf(e); son = idx < 0 ? -1 : idx + e.length(); }
                     if (son < 0) continue;
+                    if (baslikSatiri(l, son)) continue;
                     String kalan = temizBas(l.yazi.substring(Math.min(l.yazi.length(), son)));
-                    if (kalan.length() >= 2) return kalan;
+                    if (kalan.length() >= 2) {
+                        if (uygun(kalan, maxKelime)) return kalan;
+                        continue;
+                    }
                     if (gecis == 2) continue;
                     Satir yan = yanindaki(s, l);
-                    if (yan != null) return temizBas(yan.yazi);
+                    if (yan != null && uygun(temizBas(yan.yazi), maxKelime)) return temizBas(yan.yazi);
                     Satir alt = altindaki(s, l);
-                    if (alt != null) return temizBas(alt.yazi);
+                    if (alt != null && uygun(temizBas(alt.yazi), maxKelime)) return temizBas(alt.yazi);
                 }
         return null;
+    }
+
+    private static boolean baslikSatiri(Satir l, int son) {
+        String sonrasi = l.yazi.substring(Math.min(l.yazi.length(), son)).trim();
+        if (sonrasi.startsWith(",")) return true;
+        for (String b : BASLIK_SATIRI) if (l.norm.contains(b)) return true;
+        return false;
     }
 
     private static Satir yanindaki(List<Satir> s, Satir l) {
@@ -274,7 +302,9 @@ public final class OcrOkuyucu {
         for (Satir l : s) {
             Matcher m = WIN.matcher(l.yazi);
             if (!m.find()) continue;
-            StringBuilder b = new StringBuilder("Windows ").append(m.group(1).replaceAll("\\s+", " "));
+            String no = m.group(1).replaceAll("\\s+", " ").replace(',', '.');
+            if (no.equalsIgnoreCase("vista")) no = "Vista";
+            StringBuilder b = new StringBuilder("Windows ").append(no);
             int kelime = 0;
             for (String w : m.group(2).trim().split("\\s+")) {
                 if (w.isEmpty() || kelime >= 4) break;
@@ -288,6 +318,11 @@ public final class OcrOkuyucu {
             if (kelime > 0) break;
         }
         if (ad == null) return null;
+        for (Satir l : s) {
+            Matcher sp = SERVICE_PACK.matcher(l.yazi);
+            if (sp.find()) { ad = ad + " SP" + sp.group(1); break; }
+        }
+        if (ad.matches("Windows (7|8|8\\.1|Vista).*")) return ad; // eski sürümlerde 22H2 gibi sürüm yok
         for (Satir l : s) {
             if (!(l.norm.contains("surum") || l.norm.contains("version") || l.norm.contains("versiyon"))) {
                 Satir y = null;
@@ -309,6 +344,10 @@ public final class OcrOkuyucu {
         if (v == null) return null;
         String t = v.trim().split("\\s+")[0].replaceAll("[^\\p{L}\\p{N}\\-_.]", "");
         t = t.replaceAll("[.\\-_]+$", "");
+        // Ad büyük harfliyse OCR'ın küçük l / | okuduğu yerler büyük I'dır
+        String harf = t.replaceAll("[^\\p{L}]", "");
+        if (!harf.isEmpty() && harf.replace("l", "").equals(harf.replace("l", "").toUpperCase(new Locale("tr", "TR"))))
+            t = t.replace('l', 'I');
         return t.length() >= 2 ? t : null;
     }
 
