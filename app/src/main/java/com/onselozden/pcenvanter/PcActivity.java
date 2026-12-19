@@ -53,51 +53,74 @@ public class PcActivity extends BaseActivity {
         pc = Veri.pc(firma, pcId);
         if (b != null) mod = b.getInt("mod", MOD_TUMU);
         geriOk();
-        setTitle(pc == null ? "PC Ekle" : "PC Düzenle");
+        
+        // 3 sayfa: 1) PC adı / işlemci / RAM / Windows  2) Ağ  3) Kullanıcı / bölüm / not
+        LinearLayout kok = new LinearLayout(this);
+        kok.setOrientation(LinearLayout.VERTICAL);
+        kok.setBackgroundColor(Ui.zemin(this));
+        android.widget.FrameLayout govde = new android.widget.FrameLayout(this);
+        kok.addView(govde, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        altBar = new LinearLayout(this);
+        altBar.setOrientation(LinearLayout.HORIZONTAL);
+        int ap = Ui.dp(this, 12);
+        altBar.setPadding(ap, ap / 2, ap, ap);
+        altBar.setBackgroundColor(Ui.zemin(this));
+        kok.addView(altBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(kok);
+        LinearLayout[] ic = new LinearLayout[3];
+        for (int i = 0; i < 3; i++) {
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setFillViewport(true);
+            ic[i] = new LinearLayout(this);
+            ic[i].setOrientation(LinearLayout.VERTICAL);
+            int pd = Ui.dp(this, 16);
+            ic[i].setPadding(pd, Ui.dp(this, 10), pd, Ui.dp(this, 8));
+            sv.addView(ic[i], new android.widget.ScrollView.LayoutParams(-1, -2));
+            sayfalar[i] = sv;
+            govde.addView(sv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
 
-        LinearLayout ic = sayfaKur();
-
+        // ---- 1. sayfa
         LinearLayout ok = Ui.kart(this, false);
-        ok.addView(Ui.metin(this, "Otomatik doldur", 16, Ui.yazi(this), true));
-        ok.addView(Ui.metin(this, "Bilgisayarda Win + Pause tuşuna basın (Ayarlar › Sistem › Hakkında) ve ekranı çekin. "
-                + "PC adı, işlemci, RAM ve Windows sürümü kendiliğinden dolar.", 13, Ui.soluk(this), false), Ui.tam(this, 6));
-        ok.addView(okumaSatiri("📹  Ekrandan Oku", MOD_TUMU), Ui.tam(this, 12));
-        ic.addView(ok, Ui.tam(this, 4));
+        ok.addView(Ui.metin(this, "Win + Pause ekranını (Hakkında / Sistem) kameraya tutun", 13, Ui.soluk(this), false));
+        ok.addView(okumaSatiri("📹  Ekrandan Oku", MOD_TUMU), Ui.tam(this, 10));
+        ic[0].addView(ok, Ui.tam(this, 0));
 
         edAd = Ui.giris(this, "Örn. DESKTOP-AB12CD", 6001);
         edAd.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        alan(ic, "PC Adı", edAd);
+        alan(ic[0], "PC Adı", edAd);
         adUyari = Ui.metin(this, "⚠ Sarı harfleri kontrol edin: I ↔ 1, O ↔ 0 ↔ Q karışabilir", 12, 0xFFE0A000, true);
         adUyari.setVisibility(android.view.View.GONE);
-        ic.addView(adUyari, Ui.tam(this, 4));
+        ic[0].addView(adUyari, Ui.tam(this, 4));
         edAd.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence c, int a, int b2, int d) {}
             public void onTextChanged(CharSequence c, int a, int b2, int d) {}
             public void afterTextChanged(android.text.Editable e) { if (!adProgramla) adUyari.setVisibility(android.view.View.GONE); }
         });
+        edCpu = Ui.giris(this, "Örn. Intel Core i5-10400", 6005);
+        alan(ic[0], "İşlemci", edCpu);
+        edRam = Ui.giris(this, "Örn. 16 GB", 6006);
+        alan(ic[0], "RAM", edRam);
+        edWin = Ui.giris(this, "Örn. Windows 11 Pro 24H2", 6010);
+        alan(ic[0], "Windows", edWin);
 
+        // ---- 2. sayfa
+        LinearLayout ag = Ui.kart(this, false);
+        ag.addView(Ui.metin(this, "Ethernet / Wi-Fi özellikleri, Ayrıntılar penceresi ya da ipconfig /all ekranını tutun",
+                13, Ui.soluk(this), false));
+        ag.addView(okumaSatiri("📹  Ağ Oku (IP + MAC)", MOD_IP), Ui.tam(this, 10));
+        ic[1].addView(ag, Ui.tam(this, 0));
         edIp = Ui.giris(this, "Örn. 10.20.24.55", 6002);
         edIp.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        LinearLayout ipSatir = new LinearLayout(this);
-        ipSatir.setOrientation(LinearLayout.HORIZONTAL);
-        ipSatir.setGravity(Gravity.CENTER_VERTICAL);
-        ipSatir.addView(edIp, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        alan(ic, "IP Adresi", ipSatir);
-
+        alan(ic[1], "IP Adresi", edIp);
         edMac = Ui.giris(this, "Örn. 00-1A-2B-3C-4D-5E", 6009);
         edMac.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        alan(ic, "MAC Adresi", edMac);
-        ic.addView(okumaSatiri("📹  Ağ Oku (IP + MAC)", MOD_IP), Ui.tam(this, 12));
-        ic.addView(Ui.metin(this, "“Ağ Oku” ile IP ve MAC birlikte dolar. Çekilecek ekranlar:\n"
-                + "• Win 11: Ayarlar › Ağ ve İnternet › Ethernet / Wi-Fi › özellikler\n"
-                + "• Win 10: Ayarlar › Ağ ve İnternet › Durum › Özellikler\n"
-                + "• Eski: Ağ bağlantısı › Durum › Ayrıntılar…\n"
-                + "• cmd › ipconfig /all", 12, Ui.soluk(this), false), Ui.tam(this, 6));
+        alan(ic[1], "MAC Adresi", edMac);
 
+        // ---- 3. sayfa
         edKul = Ui.giris(this, "Ad Soyad", 6003);
         edKul.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        alan(ic, "Kullanan Kişi", mikrofonlu(edKul, KOD_SES_KUL));
-
+        alan(ic[2], "Kullanan Kişi", mikrofonlu(edKul, KOD_SES_KUL));
         edBolum = new AutoCompleteTextView(this);
         edBolum.setId(6004);
         edBolum.setHint("Muhasebe, Satış…");
@@ -108,40 +131,85 @@ public class PcActivity extends BaseActivity {
         edBolum.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(v.bolumler)));
         edBolum.setOnClickListener(x -> edBolum.showDropDown());
         edBolum.setOnFocusChangeListener((x, f) -> { if (f) edBolum.post(edBolum::showDropDown); });
-        alan(ic, "Bölüm", mikrofonlu(edBolum, KOD_SES_BOL));
-
-        edCpu = Ui.giris(this, "Örn. Intel Core i5-10400", 6005);
-        alan(ic, "İşlemci", edCpu);
-        edRam = Ui.giris(this, "Örn. 16 GB", 6006);
-        alan(ic, "RAM", edRam);
-        edWin = Ui.giris(this, "Örn. Windows 11 Pro 24H2", 6010);
-        alan(ic, "Windows", edWin);
+        alan(ic[2], "Bölüm", mikrofonlu(edBolum, KOD_SES_BOL));
         edNot = Ui.giris(this, "İsteğe bağlı", 6008);
         edNot.setSingleLine(false);
-        edNot.setMinLines(2);
+        edNot.setMinLines(3);
+        edNot.setGravity(Gravity.TOP | Gravity.START);
         edNot.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        alan(ic, "Not", edNot);
-
-        Button kaydet = Ui.buton(this, "Kaydet", true);
-        kaydet.setOnClickListener(x -> { if (kaydet()) finish(); });
-        ic.addView(kaydet, Ui.tam(this, 24));
-        if (pc == null) {
-            Button yeni = Ui.buton(this, "Kaydet + Yeni PC", false);
-            yeni.setOnClickListener(x -> {
-                if (!kaydet()) return;
-                Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
-                pc = null;
-                for (EditText e : new EditText[]{edAd, edIp, edMac, edKul, edCpu, edRam, edWin, edNot}) e.setText("");
-                edAd.requestFocus();
-            });
-            ic.addView(yeni, Ui.tam(this, 10));
-        }
+        alan(ic[2], "Not", edNot);
 
         if (pc != null && b == null) {
             edAd.setText(pc.ad); edIp.setText(pc.ip); edMac.setText(pc.mac); edKul.setText(pc.kullanici);
             edBolum.setText(pc.bolum); edCpu.setText(pc.islemci); edRam.setText(pc.ram);
             edWin.setText(pc.windows); edNot.setText(pc.notlar);
         }
+        sayfaGoster(b != null ? b.getInt("sayfa", 0) : 0);
+        // Yeni PC: kamera kendiliğinden açılsın
+        if (b == null && pc == null) onizle(() -> canliTara(MOD_TUMU));
+    }
+
+    private final android.view.View[] sayfalar = new android.view.View[3];
+    private LinearLayout altBar;
+    private int sayfa;
+    private static final String[] SAYFA_AD = {"Bilgisayar", "Ağ", "Kullanıcı"};
+
+    private void onizle(Runnable r) { altBar.postDelayed(r, 250); }
+
+    private void sayfaGoster(int n) {
+        sayfa = Math.max(0, Math.min(2, n));
+        for (int i = 0; i < 3; i++) sayfalar[i].setVisibility(i == sayfa ? android.view.View.VISIBLE : android.view.View.GONE);
+        setTitle((pc == null ? "PC Ekle" : "PC Düzenle") + " · " + (sayfa + 1) + "/3 " + SAYFA_AD[sayfa]);
+        altBar.removeAllViews();
+        boolean duzenle = pc != null;
+        if (sayfa > 0) barButon("‹ Geri", false, 1, x -> sayfaGoster(sayfa - 1));
+        if (duzenle) barButon("Kaydet", sayfa == 2, 1, x -> { if (kaydet()) finish(); });
+        if (sayfa < 2) barButon("İleri ›", true, 1, x -> ileri());
+        if (sayfa == 2 && !duzenle) {
+            barButon("Bitti + Yeni", false, 1.3f, x -> bittiYeni());
+            barButon("Bitti", true, 1, x -> { if (kaydet()) finish(); });
+        }
+        klavyeKapat();
+    }
+
+    private void barButon(String yazi, boolean ana, float agirlik, android.view.View.OnClickListener l) {
+        Button b = Ui.buton(this, yazi, ana);
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 52), agirlik);
+        if (altBar.getChildCount() > 0) lp.leftMargin = Ui.dp(this, 8);
+        altBar.addView(b, lp);
+    }
+
+    private void ileri() {
+        sayfaGoster(sayfa + 1);
+        // Yeni PC'de ağ sayfasına geçince ağ okuma kendiliğinden açılsın (IP ve MAC zaten doluysa açılmaz)
+        if (sayfa == 1 && pc == null && (t(edIp).isEmpty() || t(edMac).isEmpty())) onizle(() -> canliTara(MOD_IP));
+    }
+
+    private void bittiYeni() {
+        if (!kaydet()) return;
+        Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
+        pc = null;
+        String bolum = t(edBolum); // bölüm hatırlansın
+        for (EditText e : new EditText[]{edAd, edIp, edMac, edKul, edCpu, edRam, edWin, edNot}) e.setText("");
+        edBolum.setText(bolum);
+        edBolum.dismissDropDown();
+        sayfaGoster(0);
+        onizle(() -> canliTara(MOD_TUMU));
+    }
+
+    private void klavyeKapat() {
+        android.view.View f = getCurrentFocus();
+        if (f != null) {
+            ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0);
+            f.clearFocus();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (sayfa > 0) sayfaGoster(sayfa - 1);
+        else super.onBackPressed();
     }
 
     private LinearLayout mikrofonlu(EditText e, int kod) {
@@ -204,6 +272,7 @@ public class PcActivity extends BaseActivity {
     protected void onSaveInstanceState(Bundle o) {
         super.onSaveInstanceState(o);
         o.putInt("mod", mod);
+        o.putInt("sayfa", sayfa);
         if (pc != null) o.putString("pc", pc.id);
     }
 
