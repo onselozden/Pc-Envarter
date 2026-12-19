@@ -68,7 +68,26 @@ public class PcActivity extends BaseActivity {
         kok.addView(altBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         setContentView(kok);
         LinearLayout[] ic = new LinearLayout[3];
+        tekParca = pc != null; // düzenlerken tek sayfa, yeni eklerken 3 adım
+        LinearLayout hepsi = null;
+        if (tekParca) {
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setFillViewport(true);
+            hepsi = new LinearLayout(this);
+            hepsi.setOrientation(LinearLayout.VERTICAL);
+            sv.addView(hepsi, new android.widget.ScrollView.LayoutParams(-1, -2));
+            govde.addView(sv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
         for (int i = 0; i < 3; i++) {
+            if (tekParca) {
+                ic[i] = new LinearLayout(this);
+                ic[i].setOrientation(LinearLayout.VERTICAL);
+                int pd = Ui.dp(this, 16);
+                ic[i].setPadding(pd, Ui.dp(this, i == 0 ? 10 : 14), pd, Ui.dp(this, 4));
+                hepsi.addView(ic[i]);
+                sayfalar[i] = ic[i];
+                continue;
+            }
             android.widget.ScrollView sv = new android.widget.ScrollView(this);
             sv.setFillViewport(true);
             ic[i] = new LinearLayout(this);
@@ -156,7 +175,15 @@ public class PcActivity extends BaseActivity {
 
     private void onizle(Runnable r) { altBar.postDelayed(r, 250); }
 
+    private boolean tekParca;
+
     private void sayfaGoster(int n) {
+        if (tekParca) {
+            setTitle("PC Düzenle");
+            altBar.removeAllViews();
+            barButon("Kaydet", true, 1, x -> { if (kaydet()) finish(); });
+            return;
+        }
         sayfa = Math.max(0, Math.min(2, n));
         for (int i = 0; i < 3; i++) sayfalar[i].setVisibility(i == sayfa ? android.view.View.VISIBLE : android.view.View.GONE);
         setTitle((pc == null ? "PC Ekle" : "PC Düzenle") + " · " + (sayfa + 1) + "/3 " + SAYFA_AD[sayfa]);
@@ -208,7 +235,7 @@ public class PcActivity extends BaseActivity {
 
     @Override
     public void onBackPressed() {
-        if (sayfa > 0) sayfaGoster(sayfa - 1);
+        if (!tekParca && sayfa > 0) sayfaGoster(sayfa - 1);
         else super.onBackPressed();
     }
 
